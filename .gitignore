@@ -10,3 +10,4 @@ shots/
 *.mobileprovision
 *.pem
 *.ipa
+__pycache__/
