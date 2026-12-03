@@ -1,0 +1,2 @@
+@vercel/blob 2.9.0 client (put), bundled with esbuild.
+License: Apache-2.0 — https://github.com/vercel/storage/blob/main/LICENSE

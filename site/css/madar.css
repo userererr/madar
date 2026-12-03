@@ -1,0 +1,47 @@
+/* Madar v3 — compact shared styles (Timon palette, flat glass) */
+:root{
+  --bg:#110e15;--s1:#1b181f;--s2:#25202a;--s3:#2f2832;
+  --line:rgba(255,236,220,.08);--line-2:rgba(255,236,220,.14);--line-peach:rgba(248,205,163,.38);
+  --ink:#f6f1ec;--text:#d8d0d6;--muted:#a89fac;--dim:#80778a;
+  --peach:#f8cda3;--copper:#e19f75;--peach-ink:#1b1418;--ok:#9fd8b4;--bad:#f1a1a1;
+  --grad:linear-gradient(180deg,#ffdcb9,#f3bf8e);
+  --card:rgba(27,24,31,.78);
+  --r:16px;--r-sm:12px;
+  --font:'Plex Arabic',-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI",Tahoma,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg);overflow-x:clip;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;background:radial-gradient(90% 50% at 50% -12%,#221c26 0,transparent 70%) fixed,var(--bg);color:var(--text);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
+.wrap{width:min(1120px,calc(100% - 24px));margin-inline:auto}
+[hidden]{display:none!important}
+
+/* header */
+.top{position:sticky;top:0;z-index:30;background:rgba(17,14,21,.82);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top .wrap{height:50px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--ink)}
+.brand i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--grad);color:#2a1a10}
+.brand svg{width:16px;height:16px}
+.nav{display:flex;gap:4px}
+.nav a{padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted)}
+.nav a[aria-current]{color:var(--peach-ink);background:var(--grad)}
+.nav a:not([aria-current]):hover{color:var(--ink);background:rgba(255,255,255,.05)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid var(--line-2);border-radius:12px;background:rgba(255,255,255,.04);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap;transition:transform .12s,background .2s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn.primary{border-color:transparent;background:var(--grad);color:var(--peach-ink);font-weight:700}
+.btn.block{width:100%}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+.btn svg{width:16px;height:16px;flex:0 0 auto}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 13px;border-radius:999px;border:0;background:rgba(248,205,163,.13);color:var(--peach);font-size:12.5px;font-weight:700;white-space:nowrap}
+.pill:hover{background:rgba(248,205,163,.2)}
+.pill.solid{background:var(--grad);color:var(--peach-ink)}
+.pill svg{width:14px;height:14px}
+
+/* app icon */
+.ico{width:52px;height:52px;flex:0 0 auto;border-radius:12px;object-fit:cover;background:var(--s2);border:1px solid rgba(255,255,255,.07)}
+.ico.fb{display:grid;place-items:center;color:var(--peach);font-weight:700;font-size:20px}
+
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

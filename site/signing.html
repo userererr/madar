@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#110e15">
+  <title>مَدار — توقيع IPA</title>
+  <link rel="preload" href="fonts/plex-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/madar.css">
+  <link rel="stylesheet" href="css/signer.css">
+</head>
+<body>
+  <header class="top"><div class="wrap">
+    <a class="brand" href="./"><i><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2"/><circle cx="17.6" cy="7" r="2" fill="currentColor"/></svg></i>مَدار</a>
+    <nav class="nav"><a href="./">المكتبة</a><a href="signing.html" aria-current="page">التوقيع</a></nav>
+  </div></header>
+
+  <main class="wrap sg">
+    <section class="intro">
+      <h1>توقيع IPA</h1>
+      <p>وقّع وثبّت من المتصفح. شهادتك تبقى على جهازك.</p>
+      <div class="intro-acts"><a class="pill solid" href="#card">ابدأ التوقيع</a><a class="pill" href="./">مكتبة IPA</a></div>
+    </section>
+
+    <section class="card" id="card" aria-label="أداة التوقيع">
+      <!-- form -->
+      <div id="form">
+        <div class="lbl">ملف IPA</div>
+        <label class="drop" id="ipaDrop">
+          <input type="file" id="ipaInput" accept=".ipa,application/octet-stream" hidden>
+          <span class="drop-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 20h14"/></svg><b>اضغط للاختيار</b><small>.ipa</small></span>
+        </label>
+        <div class="chosen" id="ipaChosen" hidden>
+          <span id="ipaIcon"></span>
+          <span class="c-info"><b id="ipaName"></b><small id="ipaSub"></small></span>
+          <button class="c-x" type="button" id="ipaClear" aria-label="إزالة">×</button>
+        </div>
+
+        <div class="lbl">الشهادة</div>
+        <div class="chosen cert-saved" id="certSaved" hidden>
+          <span class="ok-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>
+          <span class="c-info"><b id="certTeam"></b><small id="certSub"></small></span>
+          <button class="c-link" type="button" id="certRemove">حذف</button>
+        </div>
+        <div id="certForm">
+          <div class="drop-row">
+            <label class="drop sm" id="p12Drop"><input type="file" id="p12Input" accept=".p12,.pfx,application/x-pkcs12" hidden><span class="drop-empty"><b>ملف .p12</b><small>p12</small></span></label>
+            <label class="drop sm" id="provDrop"><input type="file" id="provInput" accept=".mobileprovision" hidden><span class="drop-empty"><b>ملف .mobileprovision</b><small>mobileprovision</small></span></label>
+          </div>
+          <input class="field" id="pw" type="password" placeholder="كلمة مرور الشهادة" autocomplete="off" aria-label="كلمة مرور الشهادة">
+          <label class="check"><input type="checkbox" id="saveCert" checked><span>احفظ الشهادة على هذا الجهاز فقط (لا تُرفع)</span></label>
+        </div>
+
+        <details class="adv" id="adv">
+          <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>خيارات متقدمة<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <div class="adv-body">
+            <div class="grid2">
+              <label class="f"><span>Bundle ID</span><input class="field" id="oBundle" dir="ltr" placeholder="com.example.app" autocomplete="off" spellcheck="false"></label>
+              <label class="f"><span>اسم التطبيق</span><input class="field" id="oName" placeholder="اختياري" autocomplete="off"></label>
+              <label class="f"><span>الإصدار</span><input class="field" id="oVersion" dir="ltr" placeholder="1.0" autocomplete="off"></label>
+              <label class="f"><span>أقل iOS</span><input class="field" id="oMinOS" dir="ltr" placeholder="14.0" inputmode="decimal" autocomplete="off"></label>
+            </div>
+            <label class="f"><span>Entitlements</span>
+              <span class="file-btn"><input type="file" id="oEnt" accept=".plist,.xml,.entitlements"><span id="oEntName">اختر ملف plist</span></span>
+            </label>
+            <div class="toggles">
+              <label class="tg"><span><b>حذف الإضافات</b><small>PlugIns و Extensions</small></span><input type="checkbox" id="tExt"><i></i></label>
+              <label class="tg"><span><b>حذف تطبيق الساعة</b><small>Watch</small></span><input type="checkbox" id="tWatch"><i></i></label>
+              <label class="tg"><span><b>حذف UISupportedDevices</b><small>من Info.plist</small></span><input type="checkbox" id="tDevices"><i></i></label>
+              <label class="tg"><span><b>تطبيق الملفات</b><small>مشاركة الملفات</small></span><input type="checkbox" id="tFiles"><i></i></label>
+              <label class="tg"><span><b>SHA256 فقط</b><small>توقيع SHA256 فقط</small></span><input type="checkbox" id="tSha"><i></i></label>
+            </div>
+          </div>
+        </details>
+
+        <p class="err" id="formErr" role="alert" hidden></p>
+        <button class="btn primary block" id="signBtn" type="button" disabled>اختر ملف IPA أولًا</button>
+      </div>
+
+      <!-- progress -->
+      <div id="busy" hidden>
+        <div class="b-head"><span id="bApp"></span><span class="c-info"><b id="bName"></b><small id="bPhase">جارٍ التحضير…</small></span><span class="pct" id="bPct">0%</span></div>
+        <div class="steps" id="steps"><span data-s="download">تنزيل</span><span data-s="read">قراءة</span><span data-s="sign">توقيع</span><span data-s="pack">تجهيز</span><span data-s="upload">رفع</span></div>
+        <div class="bar"><i id="bBar"></i></div>
+        <button class="btn block" id="cancelBtn" type="button">إلغاء</button>
+      </div>
+
+      <!-- done -->
+      <div id="done" hidden>
+        <div class="b-head"><span id="dApp"></span><span class="c-info"><b id="dName"></b><small id="dSub"></small></span><span class="ok-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span></div>
+        <a class="btn primary block" id="installBtn" href="#" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>تثبيت</a>
+        <div class="d-row"><a class="btn" id="dlBtn" href="#" download>تنزيل IPA</a><button class="btn" id="againBtn" type="button">توقيع آخر</button></div>
+        <p class="hint" id="dNote"></p>
+      </div>
+    </section>
+
+    <ol class="feats">
+      <li><b>على جهازك</b><span>التوقيع داخل المتصفح</span></li>
+      <li><b>شهادتك لك</b><span>لا تُرفع لأي خادم</span></li>
+      <li><b>رابط مؤقت</b><span>ملف التثبيت يُحذف تلقائيًا خلال 24 ساعة</span></li>
+    </ol>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/plist.js"></script>
+  <script src="js/certstore.js"></script>
+  <script src="vendor/vercel-blob/blob-client.js"></script>
+  <script src="js/signer.js"></script>
+</body>
+</html>
