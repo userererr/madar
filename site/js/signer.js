@@ -233,6 +233,13 @@
   }
 
   /* ---------- upload + install ---------- */
+  // itms-services:// installs only work from Safari on iOS; other iOS browsers (Chrome, Firefox,
+  // Edge, in-app browsers…) ignore the link, so point those users to Safari.
+  function iosNotSafari() {
+    var ua = navigator.userAgent || '';
+    var ios = /iP(hone|od|ad)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    return ios && /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|GSA\/|DuckDuckGo|Brave|FBAN|FBAV|Instagram|Line\/|Snapchat|Twitter|MicroMessenger|TikTok|musical_ly/i.test(ua);
+  }
   // Upload goes straight from the browser to Vercel Blob with a one-file client token
   // minted by /api/upload (exact pathname, size cap, 15-minute validity).
   async function uploadBlob(u, blob) {
@@ -257,7 +264,7 @@
       var e = document.createElement('bdi'); e.dir = 'ltr'; if (p[0]) e.className = p[0]; e.textContent = p[1]; sub.appendChild(e);
     });
     var install = $('installBtn');
-    install.hidden = true;
+    install.hidden = true; $('safariNote').hidden = true;
 
     progress('upload', 0);
     try {
@@ -271,6 +278,7 @@
       var u = await r.json();
       await uploadBlob(u, blob);
       install.href = u.installUrl; install.hidden = false;
+      $('safariNote').hidden = !iosNotSafari();
       $('dNote').textContent = 'الرابط صالح حتى ' + LTR(new Date(u.expiresAt).toLocaleTimeString('ar-SA-u-nu-latn', { hour: '2-digit', minute: '2-digit' })) + ' · يتطلب جهازًا مسجّلًا في الشهادة';
     } catch (e) {
       $('dNote').textContent = e.code === 'off' ? 'التثبيت المباشر غير مفعّل بعد · نزّل الملف' : (MSG[e.code] || MSG.upload) + ' · نزّل الملف بدلًا من ذلك';

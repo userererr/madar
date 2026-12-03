@@ -1,6 +1,6 @@
-/* Madar signer core: stream-unzip an IPA into zsign's in-memory FS, apply options,
+/* Madar signer core: index an IPA into zsign's in-memory FS (files inflated lazily), apply options,
    sign every bundle (app, frameworks, plugins) with zsign (WebAssembly), verify the
-   CMS signature, and stream-zip the result. Runs in a Web Worker (or Node for tests).
+   CMS signature, and zip the result (untouched files copied as-is). Runs in a Web Worker (or Node for tests).
    Needs globals: fflate, createZsignModule, MadarPlist. */
 (function (root) {
   'use strict';
@@ -45,12 +45,6 @@
       if (isDir(abs)) { cb(abs, r, true); walk(abs, cb, r); } else cb(abs, r, false);
     });
   }
-  function concat(chunks, len) {
-    if (chunks.length === 1) return chunks[0];
-    var out = new Uint8Array(len), o = 0;
-    for (var i = 0; i < chunks.length; i++) { out.set(chunks[i], o); o += chunks[i].length; }
-    return out;
-  }
   function safeName(name) {
     var n = String(name).replace(/\\/g, '/').replace(/^\/+/, '');
     if (!n || n.split('/').some(function (s) { return s === '..'; })) return null;
@@ -58,7 +52,13 @@
     return n;
   }
 
-  /* ---------- 1. unzip (random access over a Blob, via the central directory) ---------- */
+  /* ---------- 1. index the IPA (random access over a Blob, via the central directory) ----------
+     Nothing is inflated up front. Every file becomes a "lazy" node in zsign's in-memory FS that
+     knows where its compressed bytes sit in the IPA; it is inflated only while zsign has it open
+     and dropped again on close unless zsign wrote to it. Small entries keep their compressed
+     bytes in memory (read in a few large slices); big ones are read on demand with a synchronous
+     reader (FileReaderSync in the worker). Peak memory stays near the largest file instead of the
+     whole unpacked app. */
   async function bytes(blob, a, b) { return new Uint8Array(await blob.slice(a, b).arrayBuffer()); }
   function u16(u, o) { return u[o] | (u[o + 1] << 8); }
   function u32(u, o) { return (u[o] | (u[o + 1] << 8) | (u[o + 2] << 16)) + u[o + 3] * 16777216; }
@@ -80,8 +80,8 @@
     var cd = await bytes(blob, cdOff, cdOff + cdSize), out = [], p = 0, dec = new TextDecoder('utf-8');
     for (var k = 0; k < count; k++) {
       if (u32(cd, p) !== 0x02014b50) throw fail('zip', 'cd entry');
-      var method = u16(cd, p + 10), csize = u32(cd, p + 20), usize = u32(cd, p + 24);
-      var nl = u16(cd, p + 28), xl = u16(cd, p + 30), cl = u16(cd, p + 32), lho = u32(cd, p + 42);
+      var made = cd[p + 5], method = u16(cd, p + 10), crc = u32(cd, p + 16), csize = u32(cd, p + 20), usize = u32(cd, p + 24);
+      var nl = u16(cd, p + 28), xl = u16(cd, p + 30), cl = u16(cd, p + 32), attr = u32(cd, p + 38), lho = u32(cd, p + 42);
       var name = dec.decode(cd.subarray(p + 46, p + 46 + nl));
       var x = p + 46 + nl, xe = x + xl;
       while (x + 4 <= xe) {
@@ -93,35 +93,193 @@
         }
         x += 4 + l;
       }
-      out.push({ name: name, method: method, csize: csize, usize: usize, off: lho });
+      out.push({ name: name, method: method, crc: crc, csize: csize, usize: usize, off: lho,
+        mode: made === 3 ? Math.floor(attr / 65536) : 0 });
       p = xe + cl;
     }
     return out;
   }
 
-  async function unzipInto(blob, dest, onProgress) {
-    var entries = await listZip(blob), done = 0, count = 0, payload = false, total = 0;
-    entries.forEach(function (e) { total += e.csize; });
+  var SMALL = 256 * 1024, KEEP_MAX = 64 * 1024 * 1024, WIN = 8 * 1024 * 1024;
+  var EMPTY = new Uint8Array(0), LAZY = null, src = null;
+  var blobSync = null;   // whole-Blob synchronous reader (FileReaderSync), worker only
+
+  /* lazy file nodes: same MEMFS storage, but contents === null until opened */
+  var STEP = 4 * 1024 * 1024;
+  function inflateEntry(e) {
+    var data;
+    if (!e.raw && !e.blob && e.method === 8 && e.csize > STEP) {
+      // big entry: stream it through the inflater in slices, so the compressed bytes never
+      // sit in memory next to the inflated file
+      data = new Uint8Array(e.usize);
+      var o = 0, inf = new fflate.Inflate(function (chunk) {
+        if (o + chunk.length > data.length) throw fail('zip', 'size');
+        data.set(chunk, o); o += chunk.length;
+      });
+      for (var p = 0; p < e.csize; p += STEP) {
+        var q = Math.min(e.csize, p + STEP), part = src.readSync(e.data + p, e.data + q);
+        if (part.length !== q - p) throw fail('zip', 'short read');
+        inf.push(part, q === e.csize);
+      }
+      if (o !== e.usize) throw fail('zip', 'size');
+      return data;
+    }
+    var raw = e.raw || (e.blob ? blobSync(e.blob) : src.readSync(e.data, e.data + e.csize));
+    if (raw.length !== e.csize) throw fail('zip', 'short read');
+    if (e.method === 0) data = e.raw ? raw.slice() : raw;   // own copy: zsign may write to it
+    else data = fflate.inflateSync(raw, { out: new Uint8Array(e.usize) });
+    if (data.length !== e.usize) throw fail('zip', 'size');
+    return data;
+  }
+  function load(n) {
+    if (n.zent && n.contents === null) {
+      n.contents = inflateEntry(n.zent);
+      if (n.zmacho === undefined) n.zmacho = isMachO(n.contents);
+    }
+  }
+  function dirty(n) { if (n.zent) { load(n); uncache(n); n.zent = null; } }
+
+  /* zsign opens most binaries several times; keep the last few unpacked files (up to
+     CLEAN_MAX) so they are not inflated again on every open */
+  var CLEAN_MAX = 48 * 1024 * 1024, cached = [], cachedBytes = 0;
+  function uncache(n) {
+    if (!n.zcache) return;
+    var i = cached.indexOf(n); if (i >= 0) cached.splice(i, 1);
+    cachedBytes -= n.zcache; n.zcache = 0;
+  }
+  function release(n) {
+    uncache(n);
+    if (n.usedBytes > CLEAN_MAX / 2) { n.contents = null; return; }
+    n.zcache = n.usedBytes; cached.push(n); cachedBytes += n.zcache;
+    while (cachedBytes > CLEAN_MAX && cached.length) {
+      var o = cached.shift(); cachedBytes -= o.zcache; o.zcache = 0;
+      if (o.zent && !o.zopen) o.contents = null;
+    }
+  }
+
+  /* Files zsign has written (signed binaries, new CodeResources...) would otherwise stay
+     unpacked in memory until the final zip. Once more than DIRTY_MAX of them sit closed, the
+     oldest are deflated right away and become lazy nodes over their in-memory compressed
+     bytes, which the zip step then copies as-is. */
+  var DIRTY_MAX = 48 * 1024 * 1024, DIRTY_MIN = 256 * 1024, parked = [], parkedBytes = 0;
+  function level(name, len) { return len > 16 * 1024 * 1024 || /\.(png|jpe?g|car|mp3|m4a|mp4|zip|gz)$/i.test(name) ? 1 : 6; }
+  function bytesOf(n) { return new Uint8Array(n.contents.buffer, n.contents.byteOffset, n.usedBytes); }
+  function linked(n) { return n.parent && n.parent.contents && n.parent.contents[n.name] === n; }
+  function unpark(n) {
+    if (!n.zpark) return;
+    var i = parked.indexOf(n); if (i >= 0) parked.splice(i, 1);
+    parkedBytes -= n.zpark; n.zpark = 0;
+  }
+  function compressNode(n) {
+    var data = bytesOf(n), comp = fflate.deflateSync(data, { level: level(n.name, data.length) }), method = 8;
+    if (comp.length >= data.length) { comp = data.slice(); method = 0; }
+    n.zmacho = isMachO(data);
+    var z = { method: method, crc: crc32(data), csize: comp.length, usize: data.length, mem: true };
+    // in a worker the compressed bytes go into a Blob, which the browser keeps outside the page's heap
+    if (blobSync) { z.blob = new Blob([comp]); z.data = 0; } else z.raw = comp;
+    n.zent = z; n.contents = null;
+  }
+  function park(n) {
+    if (n.zent || !n.contents || n.usedBytes < DIRTY_MIN || !FS().isFile(n.mode)) return;
+    unpark(n);
+    n.zpark = n.usedBytes; parked.push(n); parkedBytes += n.zpark;
+    while (parkedBytes > DIRTY_MAX && parked.length) {
+      var o = parked.shift(); parkedBytes -= o.zpark; o.zpark = 0;
+      if (!o.zent && o.contents && !o.zopen && linked(o)) compressNode(o);
+    }
+  }
+  function lazyOps() {
+    if (LAZY) return LAZY;
+    // patch MEMFS's shared file ops in place, so every file node (ours and zsign's) goes through them
+    var probe = '/.madar-probe';
+    FS().writeFile(probe, new Uint8Array(1));
+    var pn = FS().lookupPath(probe).node, S = pn.stream_ops, N = pn.node_ops;
+    FS().unlink(probe);
+    var o = { read: S.read, write: S.write, mmap: S.mmap, msync: S.msync, open: S.open, close: S.close, setattr: N.setattr };
+    N.setattr = function (n, attr) {
+      if (attr && attr.size !== undefined && n.zent) {
+        if (attr.size === 0) { n.zent = null; n.contents = EMPTY; n.usedBytes = 0; } else dirty(n);
+      }
+      return o.setattr(n, attr);
+    };
+    S.open = function (st) {
+      var n = st.node;
+      unpark(n); uncache(n);
+      if (n.zent) load(n);
+      n.zopen = (n.zopen || 0) + 1; st.zcount = true;
+      if (o.open) o.open(st);
+    };
+    S.close = function (st) {
+      var n = st.node;
+      if (o.close) o.close(st);
+      if (!st.zcount) return;
+      st.zcount = false;
+      if (--n.zopen > 0) return;
+      n.zopen = 0;
+      if (n.zent) { if (src) release(n); else n.contents = null; } else if (src) park(n);
+    };
+    S.read = function (st, buf, off, len, pos) { load(st.node); return o.read(st, buf, off, len, pos); };
+    S.write = function (st, buf, off, len, pos, own) { dirty(st.node); return o.write(st, buf, off, len, pos, own); };
+    S.mmap = function (st, len, pos, prot, flags) { load(st.node); return o.mmap(st, len, pos, prot, flags); };
+    S.msync = function (st, buf, off, len, fl) { dirty(st.node); return o.msync(st, buf, off, len, fl); };
+    LAZY = true;
+    return LAZY;
+  }
+
+  async function indexInto(blob, dest, readSync, onProgress) {
+    var entries = await listZip(blob), count = 0, payload = false, total = blob.size, files = [], order = [], kept = 0;
+    lazyOps();
+    src = { blob: blob, readSync: readSync };
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i], name = safeName(e.name);
-      done += e.csize;
       if (!name) continue;
+      e.name = name;
       if (/^Payload\//.test(name)) payload = true;
-      if (name.endsWith('/')) { mkdirp(dest + '/' + name.slice(0, -1)); continue; }
-      var lh = await bytes(blob, e.off, e.off + 30);
-      if (u32(lh, 0) !== 0x04034b50) throw fail('zip', 'local header');
-      var start = e.off + 30 + u16(lh, 26) + u16(lh, 28);
-      var raw = await bytes(blob, start, start + e.csize), data;
-      if (e.method === 0) data = raw;
-      else if (e.method === 8) data = fflate.inflateSync(raw, { out: new Uint8Array(e.usize) });
-      else throw fail('zip', 'method ' + e.method);
-      if (data.length !== e.usize) throw fail('zip', 'size');
-      raw = null;
-      var path = dest + '/' + name;
+      order.push(e);
+      if (name.endsWith('/')) continue;
+      if (e.method !== 0 && e.method !== 8) throw fail('zip', 'method ' + e.method);
+      files.push(e);
+    }
+    // resolve where each entry's data starts (local header), keeping small entries' bytes
+    files.sort(function (x, y) { return x.off - y.off; });
+    var j = 0;
+    while (j < files.length) {
+      var a = files[j].off, buf = await bytes(blob, a, Math.min(blob.size, a + WIN)), start = j;
+      while (j < files.length) {
+        var f = files[j], lo = f.off - a;
+        if (lo + 30 > buf.length) break;
+        if (u32(buf, lo) !== 0x04034b50) throw fail('zip', 'local header');
+        f.data = f.off + 30 + u16(buf, lo + 26) + u16(buf, lo + 28);
+        if (f.data + f.csize > blob.size) throw fail('zip', 'entry');
+        var keep = !readSync || (f.csize <= SMALL && kept + f.csize <= KEEP_MAX);
+        if (keep && f.csize) {
+          if (f.data + f.csize - a > buf.length) {
+            if (j > start) break;                       // re-read from this entry
+            f.raw = await bytes(blob, f.data, f.data + f.csize);
+          } else f.raw = buf.slice(f.data - a, f.data - a + f.csize);
+          kept += f.csize;
+        }
+        j++;
+      }
+      if (j === start) {                                // local header straddles the window end
+        var h = await bytes(blob, files[j].off, files[j].off + 30), g = files[j];
+        if (u32(h, 0) !== 0x04034b50) throw fail('zip', 'local header');
+        g.data = g.off + 30 + u16(h, 26) + u16(h, 28);
+        if (!readSync && g.csize) g.raw = await bytes(blob, g.data, g.data + g.csize);
+        j++;
+      }
+      buf = null;
+      if (onProgress) onProgress(Math.min(total, a + WIN), total);
+    }
+    files = null;
+    for (var k = 0; k < order.length; k++) {
+      var e2 = order[k], path = dest + '/' + e2.name;
+      if (e2.name.endsWith('/')) { mkdirp(path.slice(0, -1)); continue; }
       mkdirp(path.slice(0, path.lastIndexOf('/')));
-      FS().writeFile(path, data);
+      if (exists(path)) rmrf(path);
+      var node = FS().mknod(path, 0o100644, 0);
+      if (e2.usize) { node.zent = e2; node.contents = null; node.usedBytes = e2.usize; }
       count++;
-      if (onProgress && (count % 10 === 0 || i === entries.length - 1)) onProgress(done, total);
     }
     if (!payload || !count) throw fail('notipa');
     return count;
@@ -189,38 +347,85 @@
       (a === 0xca && b === 0xfe && c === 0xba && d === 0xbe);
   }
 
-  /* ---------- 4. zip (streaming, unix modes kept) ---------- */
-  function zipFolder(dir, onProgress) {
-    return new Promise(function (resolve, reject) {
-      var parts = [], size = 0, entries = [];
-      walk(dir, function (abs, rel, d) { entries.push({ abs: abs, rel: rel, dir: d }); });
-      var zip = new fflate.Zip(function (err, data, final) {
-        if (err) { reject(err); return; }
-        parts.push(data); size += data.length;
-        if (final) resolve({ parts: parts, size: size });
-      });
-      var done = 0, totalFiles = entries.length;
-      try {
-        entries.forEach(function (e) {
-          if (e.dir) {
-            var d = new fflate.ZipPassThrough(e.rel + '/');
-            d.os = 3; d.attrs = ((0o40755 << 16) | 0x10) >>> 0;
-            zip.add(d); d.push(new Uint8Array(0), true);
-          } else {
-            var data = FS().readFile(e.abs);
-            var mode = isMachO(data) ? 0o100755 : 0o100644;
-            var f = data.length > 16 * 1024 * 1024 || /\.(png|jpe?g|car|mp3|m4a|mp4|zip|gz)$/i.test(e.rel)
-              ? new fflate.ZipDeflate(e.rel, { level: 1 }) : new fflate.ZipDeflate(e.rel, { level: 6 });
-            f.os = 3; f.attrs = (mode << 16) >>> 0;
-            zip.add(f); f.push(data, true);
-            FS().unlink(e.abs);
+  /* ---------- 4. zip (unix modes kept). Files zsign did not touch are copied as their original
+     compressed bytes, as Blob slices of the IPA (no inflate, no deflate, no copy); only files that
+     changed are deflated. The result is a list of parts for new Blob(parts). ---------- */
+  var CRC = null;
+  function crc32(u8) {
+    if (!CRC) { CRC = new Int32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c; } }
+    var crc = -1;
+    for (var i = 0, l = u8.length; i < l; i++) crc = CRC[(crc ^ u8[i]) & 255] ^ (crc >>> 8);
+    return (crc ^ -1) >>> 0;
+  }
+  function dosTime(d) {
+    return { t: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
+      d: ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+  }
+  function w16(u, o, v) { u[o] = v & 255; u[o + 1] = (v >>> 8) & 255; }
+  function w32(u, o, v) { u[o] = v & 255; u[o + 1] = (v >>> 8) & 255; u[o + 2] = (v >>> 16) & 255; u[o + 3] = (v >>> 24) & 255; }
+  function w64(u, o, v) { w32(u, o, v % 4294967296); w32(u, o + 4, Math.floor(v / 4294967296)); }
+
+  function zipFolder(dir, blob, onProgress) {
+    var parts = [], cds = [], off = 0, cdLen = 0, enc = new TextEncoder(), now = dosTime(new Date());
+    var entries = [];
+    walk(dir, function (abs, rel, d) { entries.push({ abs: abs, rel: rel, dir: d }); });
+    function add(rel, method, crc, csize, usize, mode, isDir, data) {
+      var name = enc.encode(rel), utf = /[^\x00-\x7f]/.test(rel) ? 0x800 : 0;
+      if (off > 0xfffffffe || csize > 0xfffffffe || usize > 0xfffffffe) throw fail('toobig');
+      var lh = new Uint8Array(30 + name.length);
+      w32(lh, 0, 0x04034b50); w16(lh, 4, 20); w16(lh, 6, utf); w16(lh, 8, method); w16(lh, 10, now.t); w16(lh, 12, now.d);
+      w32(lh, 14, crc); w32(lh, 18, csize); w32(lh, 22, usize); w16(lh, 26, name.length); w16(lh, 28, 0); lh.set(name, 30);
+      var ch = new Uint8Array(46 + name.length);
+      w32(ch, 0, 0x02014b50); w16(ch, 4, 0x0314); w16(ch, 6, 20); w16(ch, 8, utf); w16(ch, 10, method); w16(ch, 12, now.t); w16(ch, 14, now.d);
+      w32(ch, 16, crc); w32(ch, 20, csize); w32(ch, 24, usize); w16(ch, 28, name.length);
+      w32(ch, 38, ((mode << 16) | (isDir ? 0x10 : 0)) >>> 0); w32(ch, 42, off); ch.set(name, 46);
+      parts.push(lh); if (csize) parts.push(blobSync && data instanceof Uint8Array && data.length > 65536 ? new Blob([data]) : data);
+      cds.push(ch); cdLen += ch.length; off += lh.length + csize;
+    }
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e.dir) add(e.rel + '/', 0, 0, 0, 0, 0o40755, true, null);
+      else {
+        var node = FS().lookupPath(e.abs).node, z = node.zent;
+        if (z) {
+          // untouched: original compressed bytes, straight from the IPA
+          if (node.zmacho === undefined) {
+            // never opened by zsign (e.g. SwiftSupport/): sniff it once so the mode matches
+            var had = node.contents !== null; load(node); if (!had) node.contents = null;
           }
-          done++;
-          if (onProgress && (done % 25 === 0 || done === totalFiles)) onProgress(done, totalFiles);
-        });
-        zip.end();
-      } catch (e) { reject(e); }
-    });
+          var exe = node.zmacho;
+          add(e.rel, z.method, z.crc, z.csize, z.usize, exe ? 0o100755 : 0o100644, false, z.mem ? z.blob || z.raw : blob.slice(z.data, z.data + z.csize));
+        } else {
+          load(node);
+          // MEMFS may hold an Int8Array (a slice of the wasm heap): view it as bytes
+          var data = bytesOf(node);
+          var mode = isMachO(data) ? 0o100755 : 0o100644, comp = EMPTY, method = 0;
+          if (data.length) {
+            comp = fflate.deflateSync(data, { level: level(e.rel, data.length) }); method = 8;
+          }
+          add(e.rel, method, data.length ? crc32(data) : 0, comp.length, data.length, mode, false, comp);
+          data = comp = null;
+        }
+        uncache(node); unpark(node); node.zent = null; node.contents = EMPTY;
+        FS().unlink(e.abs);
+      }
+      if (onProgress && (i % 25 === 0 || i === entries.length - 1)) onProgress(i + 1, entries.length);
+    }
+    var n = cds.length, zip64 = n >= 0xffff || off > 0xfffffffe || cdLen > 0xfffffffe;
+    for (var c = 0; c < n; c++) parts.push(cds[c]);
+    cds = null;
+    if (zip64) {
+      var z64 = new Uint8Array(56 + 20);
+      w32(z64, 0, 0x06064b50); w64(z64, 4, 44); w16(z64, 12, 0x0314); w16(z64, 14, 45);
+      w64(z64, 24, n); w64(z64, 32, n); w64(z64, 40, cdLen); w64(z64, 48, off);
+      w32(z64, 56, 0x07064b50); w64(z64, 64, off + cdLen); w32(z64, 72, 1);
+      parts.push(z64);
+    }
+    var eo = new Uint8Array(22);
+    w32(eo, 0, 0x06054b50); w16(eo, 8, Math.min(n, 0xffff)); w16(eo, 10, Math.min(n, 0xffff));
+    w32(eo, 12, zip64 ? 0xffffffff : cdLen); w32(eo, 16, zip64 ? 0xffffffff : off);
+    parts.push(eo);
+    return { parts: parts, size: off + cdLen + (zip64 ? 76 : 0) + 22 };
   }
 
   /* ---------- main ---------- */
@@ -230,7 +435,13 @@
     mkdirp(input); mkdirp(assets);
     try {
       progress('read', 0);
-      await unzipInto(job.blob, input, function (r, t) { progress('read', t ? r / t : 0, r); });
+      var readSync = job.readSync || syncReader(job.blob);
+      if (typeof root.FileReaderSync === 'function') {
+        var frs = new root.FileReaderSync();
+        blobSync = function (b) { return new Uint8Array(frs.readAsArrayBuffer(b)); };
+      }
+      await indexInto(job.blob, input, readSync, function (r, t) { progress('read', t ? r / t : 0, r); });
+      progress('read', 1);
       var app = findApp(input);
       var before = readInfo(app);
       applyOptions(app, job.options || {});
@@ -256,7 +467,7 @@
       progress('sign', 1);
 
       progress('pack', 0);
-      var zipped = await zipFolder(input, function (d, t) { progress('pack', d / t); });
+      var zipped = zipFolder(input, job.blob, function (d, t) { progress('pack', d / t); });
       progress('pack', 1);
       return {
         parts: zipped.parts, size: zipped.size,
@@ -268,7 +479,14 @@
           executable: String(info.CFBundleExecutable)
         }
       };
-    } finally { try { rmrf(ws); } catch (e) {} }
+    } finally { try { rmrf(ws); } catch (e) {} src = null; blobSync = null; parked = []; parkedBytes = 0; cached = []; cachedBytes = 0; }
+  }
+
+  /* synchronous slice reader for a Blob/File (Web Worker only); null elsewhere */
+  function syncReader(blob) {
+    if (typeof root.FileReaderSync !== 'function') return null;
+    var fr = new root.FileReaderSync();
+    return function (a, b) { return new Uint8Array(fr.readAsArrayBuffer(blob.slice(a, b))); };
   }
 
   root.MadarSignCore = { init: init, signIpa: signIpa, hasCMS: hasCMS, version: function () { return api && api.version(); } };

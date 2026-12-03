@@ -66,7 +66,9 @@ async function single(res, total, via) {
   if (prog.total > MAX_BYTES) throw err('toobig');
   await drain(res, prog, new AbortController(), parts);
   post('progress', { phase: 'download', frac: 1, bytes: prog.got, total: prog.got, via: via });
-  return new Blob(parts);
+  var out = new Blob(parts);
+  parts.length = 0;   // the chunks now live in the Blob only
+  return out;
 }
 
 /* One byte range [a, b] through the proxy, retried (resuming from what already arrived). */
@@ -85,7 +87,7 @@ async function fetchRange(src, a, b, prog, stop) {
       if (!cr || Number(cr[1]) !== a + have || Number(cr[2]) !== b) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', 'range'); }
       await drain(res, prog, ctrl, parts, b - a + 1 - have);
       have = size(parts);
-      if (have === b - a + 1) return new Blob(parts);
+      if (have === b - a + 1) { var out = new Blob(parts); parts.length = 0; return out; }
       throw err('fetch', 'short');
     } catch (e) {
       if (e && (e.fatal || e.code === 'toobig')) throw e;
@@ -125,6 +127,7 @@ async function viaProxy(url, proxy, hint) {
     got = size(parts);
     if (got > e0 + 1) throw err('fetch', 'range');
     var whole = new Blob(parts);
+    parts.length = 0;
     // first chunk cut short (or smaller than asked): fetch the rest of it as a range
     blobs[0] = got === e0 + 1 ? whole : new Blob([whole, await fetchRange(src, got, e0, prog, stop)]);
   })();
@@ -143,6 +146,7 @@ async function viaProxy(url, proxy, hint) {
     }));
   } catch (e) { throw stop.err || e; }
   var out = new Blob(blobs);
+  blobs.length = 0; blobs = null;   // one Blob from here on; no per-chunk copies kept
   if (out.size !== total) throw err('fetch', 'size');
   post('progress', { phase: 'download', frac: 1, bytes: total, total: total, via: 'proxy' });
   return out;
@@ -175,11 +179,13 @@ self.onmessage = async function (ev) {
     if (!blob) throw err('noipa');
     if (blob.size > MAX_BYTES) throw err('toobig');
     await initP;
-    var res = await MadarSignCore.signIpa({
-      blob: blob, p12: m.p12, prov: m.prov, password: m.password || '', options: m.options || {}
-    }, function (phase, frac) { post('progress', { phase: phase, frac: frac }); });
-    m.p12 = m.prov = m.password = null;
+    var job = { blob: blob, p12: m.p12, prov: m.prov, password: m.password || '', options: m.options || {} };
+    m.p12 = m.prov = m.password = m.file = null; blob = null;
+    var res = await MadarSignCore.signIpa(job, function (phase, frac) { post('progress', { phase: phase, frac: frac }); });
+    job = null;
+    // parts are mostly slices of the downloaded IPA (untouched files) plus the re-signed files
     var out = new Blob(res.parts, { type: 'application/octet-stream' });
+    res.parts = null;
     post('done', { blob: out, size: out.size, meta: res.meta, ms: Date.now() - t0 });
   } catch (e) {
     post('error', { code: e && e.code || 'sign', detail: String(e && e.message || e).slice(0, 200) });
