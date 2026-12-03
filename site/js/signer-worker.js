@@ -11,7 +11,7 @@ function post(type, data) { self.postMessage(Object.assign({ type: type }, data 
 function err(code, detail) { var e = new Error(detail || code); e.code = code; return e; }
 
 /* ---------- download: direct if the host allows CORS, else the proxy in parallel Range chunks ---------- */
-var CHUNK = 8 * 1024 * 1024, PARALLEL = 5, TRIES = 4, STALL_MS = 30000;
+var CHUNK = 8 * 1024 * 1024, PARALLEL = 5, TRIES = 4, STALL_MS = 30000, SLOW_AFTER_MS = 2500, SLOW_RATIO = 0.3;
 
 function proxyUrl(proxy, url) { return proxy + (proxy.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(url); }
 function proxyErr(res) {
@@ -24,7 +24,7 @@ function size(parts) { var n = 0; for (var i = 0; i < parts.length; i++) n += pa
 function hostOf(url) { try { return new URL(url).hostname.toLowerCase(); } catch (e) { return ''; } }
 
 function Progress(total, via) {
-  this.got = 0; this.total = total; this.via = via; this.last = 0;
+  this.got = 0; this.total = total; this.via = via; this.last = 0; this.t0 = Date.now();
 }
 Progress.prototype.add = function (n) {
   this.got += n;
@@ -36,9 +36,12 @@ Progress.prototype.add = function (n) {
   }
 };
 
-/* Read a response body into a Blob, aborting if no bytes arrive for STALL_MS. */
-async function drain(res, prog, ctrl, parts) {
-  var reader = res.body.getReader(), timer = null, got = 0;
+/* Read a response body into parts, aborting if no bytes arrive for STALL_MS. With `want`
+   (bytes this request should deliver), a request running far slower than the other lanes
+   is aborted too, so the retry (resuming where it stopped) gets a fresh connection
+   instead of one straggler holding up the whole file. */
+async function drain(res, prog, ctrl, parts, want) {
+  var reader = res.body.getReader(), timer = null, got = 0, t0 = Date.now();
   function arm() { clearTimeout(timer); timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, STALL_MS); }
   try {
     arm();
@@ -48,6 +51,11 @@ async function drain(res, prog, ctrl, parts) {
       arm();
       parts.push(r.value); got += r.value.length;
       prog.add(r.value.length);
+      if (want) {
+        var now = Date.now(), el = now - t0, all = now - prog.t0;
+        if (el > SLOW_AFTER_MS && all > 0 && want - got > 1048576 &&
+            got / el < SLOW_RATIO * (prog.got / all) / PARALLEL) { try { ctrl.abort(); } catch (e) {} want = 0; }
+      }
     }
   } finally { clearTimeout(timer); }
   return got;
@@ -75,7 +83,7 @@ async function fetchRange(src, a, b, prog, stop) {
       if (res.status !== 206) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', String(res.status)); }
       var cr = /bytes (\d+)-(\d+)\//.exec(res.headers.get('content-range') || '');
       if (!cr || Number(cr[1]) !== a + have || Number(cr[2]) !== b) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', 'range'); }
-      await drain(res, prog, ctrl, parts);
+      await drain(res, prog, ctrl, parts, b - a + 1 - have);
       have = size(parts);
       if (have === b - a + 1) return new Blob(parts);
       throw err('fetch', 'short');
@@ -111,7 +119,7 @@ async function viaProxy(url, proxy, hint) {
   var first = (async function () {
     var parts = [], ctrl = new AbortController(), got = 0;
     stop.ctrls.add(ctrl);
-    try { await drain(res, prog, ctrl, parts); }
+    try { await drain(res, prog, ctrl, parts, e0 + 1); }
     catch (e) { if (stop.err) throw stop.err; if (e && e.code === 'toobig') throw e; }
     finally { stop.ctrls.delete(ctrl); }
     got = size(parts);
