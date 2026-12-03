@@ -8,8 +8,16 @@
   var items = {};
   Array.prototype.forEach.call(flow.children, function (li) { items[li.dataset.k] = li; });
   function set(el, cls) { if (el.className !== cls) el.className = cls; }
+  var last = 'form';
   function sync() {
     var busy = !$('busy').hidden, done = !$('done').hidden;
+    var now = done ? 'done' : busy ? 'busy' : 'form';
+    if (now !== last) {
+      last = now;
+      // the stage is shorter than the form: bring the card top back into view when it switches
+      var top = card.getBoundingClientRect().top, hh = 70;
+      if (now !== 'form' && (top < hh || top > innerHeight * .5)) card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
     var ipa = !$('ipaChosen').hidden;
     var cert = !$('certSaved').hidden || ($('p12Drop').classList.contains('has') && $('provDrop').classList.contains('has'));
     set(items.ipa, ipa || busy || done ? 'ok' : 'cur');
