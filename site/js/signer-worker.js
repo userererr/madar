@@ -10,36 +10,151 @@ var MAX_BYTES = 2 * 1024 * 1024 * 1024;
 function post(type, data) { self.postMessage(Object.assign({ type: type }, data || {})); }
 function err(code, detail) { var e = new Error(detail || code); e.code = code; return e; }
 
-async function download(url, proxy, hint) {
-  var res = null, via = 'direct';
+/* ---------- download: direct if the host allows CORS, else the proxy in parallel Range chunks ---------- */
+var CHUNK = 8 * 1024 * 1024, PARALLEL = 5, TRIES = 4, STALL_MS = 30000;
+
+function proxyUrl(proxy, url) { return proxy + (proxy.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(url); }
+function proxyErr(res) {
+  if (res.status === 429) return err('rate');
+  if (res.status === 413) return err('toobig');
+  if (res.status === 410) return err('gone');
+  return err('fetch', String(res.status));
+}
+function size(parts) { var n = 0; for (var i = 0; i < parts.length; i++) n += parts[i].length; return n; }
+function hostOf(url) { try { return new URL(url).hostname.toLowerCase(); } catch (e) { return ''; } }
+
+function Progress(total, via) {
+  this.got = 0; this.total = total; this.via = via; this.last = 0;
+}
+Progress.prototype.add = function (n) {
+  this.got += n;
+  if (this.got > MAX_BYTES) throw err('toobig');
+  var now = Date.now();
+  if (now - this.last > 120) {
+    this.last = now;
+    post('progress', { phase: 'download', frac: this.total ? Math.min(1, this.got / this.total) : 0, bytes: this.got, total: this.total, via: this.via });
+  }
+};
+
+/* Read a response body into a Blob, aborting if no bytes arrive for STALL_MS. */
+async function drain(res, prog, ctrl, parts) {
+  var reader = res.body.getReader(), timer = null, got = 0;
+  function arm() { clearTimeout(timer); timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, STALL_MS); }
   try {
-    res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
-    if (res.status === 404 || res.status === 410) throw err('gone', String(res.status));
-    if (!res.ok) res = null;
-  } catch (e) { if (e && e.code === 'gone') throw e; res = null; }
-  if (!res && proxy) {
-    via = 'proxy';
-    try { res = await fetch(proxy + (proxy.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(url), { credentials: 'omit' }); }
-    catch (e) { throw err('net'); }
-    if (res.status === 429) throw err('rate');
-    if (res.status === 413) throw err('toobig');
-    if (res.status === 410) throw err('gone');
-    if (!res.ok) throw err('fetch', String(res.status));
-  }
-  if (!res) throw err('cors');
-  var total = Number(res.headers.get('content-length')) || Number(hint) || 0;
-  if (total > MAX_BYTES) throw err('toobig');
-  var reader = res.body.getReader(), parts = [], got = 0, last = 0;
-  for (;;) {
-    var r = await reader.read();
-    if (r.done) break;
-    parts.push(r.value); got += r.value.length;
-    if (got > MAX_BYTES) throw err('toobig');
-    var now = Date.now();
-    if (now - last > 120) { last = now; post('progress', { phase: 'download', frac: total ? Math.min(1, got / total) : 0, bytes: got, total: total, via: via }); }
-  }
-  post('progress', { phase: 'download', frac: 1, bytes: got, total: got, via: via });
+    arm();
+    for (;;) {
+      var r = await reader.read();
+      if (r.done) break;
+      arm();
+      parts.push(r.value); got += r.value.length;
+      prog.add(r.value.length);
+    }
+  } finally { clearTimeout(timer); }
+  return got;
+}
+
+async function single(res, total, via) {
+  var prog = new Progress(Number(res.headers.get('content-length')) || total || 0, via), parts = [];
+  if (prog.total > MAX_BYTES) throw err('toobig');
+  await drain(res, prog, new AbortController(), parts);
+  post('progress', { phase: 'download', frac: 1, bytes: prog.got, total: prog.got, via: via });
   return new Blob(parts);
+}
+
+/* One byte range [a, b] through the proxy, retried (resuming from what already arrived). */
+async function fetchRange(src, a, b, prog, stop) {
+  var parts = [], have = 0, last = null;
+  for (var t = 0; t < TRIES; t++) {
+    if (stop.err) throw stop.err;
+    if (t) await new Promise(function (r) { setTimeout(r, 400 * t * t); });
+    var ctrl = new AbortController(); stop.ctrls.add(ctrl);
+    var before = have;
+    try {
+      var res = await fetch(src, { credentials: 'omit', signal: ctrl.signal, headers: { range: 'bytes=' + (a + have) + '-' + b } });
+      if (res.status === 429 || res.status === 410 || res.status === 413) throw Object.assign(proxyErr(res), { fatal: true });
+      if (res.status !== 206) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', String(res.status)); }
+      var cr = /bytes (\d+)-(\d+)\//.exec(res.headers.get('content-range') || '');
+      if (!cr || Number(cr[1]) !== a + have || Number(cr[2]) !== b) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', 'range'); }
+      await drain(res, prog, ctrl, parts);
+      have = size(parts);
+      if (have === b - a + 1) return new Blob(parts);
+      throw err('fetch', 'short');
+    } catch (e) {
+      if (e && (e.fatal || e.code === 'toobig')) throw e;
+      if (stop.err) throw stop.err;
+      have = size(parts);   // bytes that did arrive are kept; the retry resumes after them
+      last = e;
+      if (have > before) t = Math.max(-1, t - 1); // made progress: don't burn a try
+    } finally { stop.ctrls.delete(ctrl); }
+  }
+  throw last && last.code ? last : err('net');
+}
+
+async function viaProxy(url, proxy, hint) {
+  var src = proxyUrl(proxy, url), res;
+  try { res = await fetch(src, { credentials: 'omit', headers: { range: 'bytes=0-' + (CHUNK - 1) } }); }
+  catch (e) { throw err('net'); }
+  if (!res.ok) throw proxyErr(res);
+  var m = res.status === 206 && /bytes 0-(\d+)\/(\d+)/.exec(res.headers.get('content-range') || '');
+  if (res.status === 200) return single(res, hint, 'proxy');            // source ignores Range
+  if (!m) {                                                               // size unknown: plain single stream
+    try { await res.body.cancel(); } catch (e) {}
+    try { res = await fetch(src, { credentials: 'omit' }); } catch (e) { throw err('net'); }
+    if (!res.ok) throw proxyErr(res);
+    return single(res, hint, 'proxy');
+  }
+  var total = Number(m[2]);
+  if (total > MAX_BYTES) { try { await res.body.cancel(); } catch (e) {} throw err('toobig'); }
+  var prog = new Progress(total, 'proxy'), n = Math.ceil(total / CHUNK), blobs = new Array(n);
+  var stop = { err: null, ctrls: new Set() };
+  var e0 = Math.min(total, CHUNK) - 1;
+  var first = (async function () {
+    var parts = [], ctrl = new AbortController(), got = 0;
+    stop.ctrls.add(ctrl);
+    try { await drain(res, prog, ctrl, parts); }
+    catch (e) { if (stop.err) throw stop.err; if (e && e.code === 'toobig') throw e; }
+    finally { stop.ctrls.delete(ctrl); }
+    got = size(parts);
+    if (got > e0 + 1) throw err('fetch', 'range');
+    var whole = new Blob(parts);
+    // first chunk cut short (or smaller than asked): fetch the rest of it as a range
+    blobs[0] = got === e0 + 1 ? whole : new Blob([whole, await fetchRange(src, got, e0, prog, stop)]);
+  })();
+  var next = 1;
+  async function lane() {
+    while (!stop.err && next < n) {
+      var i = next++, a = i * CHUNK, b = Math.min(total, a + CHUNK) - 1;
+      blobs[i] = await fetchRange(src, a, b, prog, stop);
+    }
+  }
+  var lanes = [first];
+  for (var k = 0; k < Math.min(PARALLEL - 1, n - 1); k++) lanes.push(lane());
+  try {
+    await Promise.all(lanes.map(function (p) {
+      return p.catch(function (e) { if (!stop.err) { stop.err = e; stop.ctrls.forEach(function (c) { try { c.abort(); } catch (x) {} }); } throw e; });
+    }));
+  } catch (e) { throw stop.err || e; }
+  var out = new Blob(blobs);
+  if (out.size !== total) throw err('fetch', 'size');
+  post('progress', { phase: 'download', frac: 1, bytes: total, total: total, via: 'proxy' });
+  return out;
+}
+
+/* direct: true = host sent CORS last time, false = it did not, undefined = unknown. */
+async function download(url, proxy, hint, direct) {
+  var host = hostOf(url);
+  if (direct !== false) {
+    var res = null;
+    try {
+      res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
+      if (res.status === 404 || res.status === 410) throw err('gone', String(res.status));
+    } catch (e) { if (e && e.code === 'gone') throw e; res = null; }
+    post('cors', { host: host, ok: !!res });
+    if (res && res.ok) return single(res, hint, 'direct');
+    if (res) { try { await res.body.cancel(); } catch (e) {} }
+  }
+  if (!proxy) throw err('cors');
+  return viaProxy(url, proxy, hint);
 }
 
 self.onmessage = async function (ev) {
@@ -48,7 +163,7 @@ self.onmessage = async function (ev) {
   try {
     var t0 = Date.now();
     var initP = MadarSignCore.init(WASM_URL);
-    var blob = m.file || (m.url ? await download(m.url, m.proxy, m.size) : null);
+    var blob = m.file || (m.url ? await download(m.url, m.proxy, m.size, m.direct) : null);
     if (!blob) throw err('noipa');
     if (blob.size > MAX_BYTES) throw err('toobig');
     await initP;

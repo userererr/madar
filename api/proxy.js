@@ -30,7 +30,6 @@ export async function GET(req) {
   if (!origin) return json(403, { error: 'origin' });
   const h = cors(origin);
   if (env('PROXY_ENABLED', '1') !== '1') return json(501, { error: 'disabled' }, h);
-  if (!(await rateLimit('px', clientIp(req), Number(env('RATE_PROXY_PER_HOUR', 20)), 3600))) return json(429, { error: 'rate' }, h);
 
   const raw = new URL(req.url).searchParams.get('u') || '';
   let url;
@@ -39,6 +38,15 @@ export async function GET(req) {
   const host = url.hostname.toLowerCase();
   if (!CATALOG_HOSTS.has(host) && !extra().includes(host) && !(await liveHosts()).has(host)) return json(403, { error: 'host' }, h);
   const range = /^bytes=\d{1,15}-\d{0,15}$/.test(req.headers.get('range') || '') ? req.headers.get('range') : null;
+  // A download = one request from byte 0 (counted in 'px'). The browser then pulls the rest as
+  // bounded Range chunks in parallel; those are counted separately with a higher budget.
+  const rm = range && /^bytes=(\d+)-(\d*)$/.exec(range);
+  const start = rm ? Number(rm[1]) : 0;
+  if (start > 0) {
+    const end = rm[2] === '' ? NaN : Number(rm[2]);
+    if (!(end >= start) || end - start + 1 > 16 * 1024 * 1024) return json(400, { error: 'range' }, h);
+    if (!(await rateLimit('pxc', clientIp(req), Number(env('RATE_PROXY_CHUNKS_PER_HOUR', 600)), 3600))) return json(429, { error: 'rate' }, h);
+  } else if (!(await rateLimit('px', clientIp(req), Number(env('RATE_PROXY_PER_HOUR', 20)), 3600))) return json(429, { error: 'rate' }, h);
 
   const max = Number(env('MAX_IPA_BYTES', 2 * 1024 ** 3));
   const ctrl = new AbortController();

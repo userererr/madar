@@ -174,6 +174,23 @@
     if (state.url) { URL.revokeObjectURL(state.url); state.url = null; }
     view('form');
   });
+  /* per-host memory of whether a direct (CORS) download works, so a host without CORS
+     goes straight to the proxy next time. Re-checked after a week. */
+  var CORS_KEY = 'madar.cors', CORS_TTL = 7 * 864e5;
+  function corsMap() { try { return JSON.parse(localStorage.getItem(CORS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function corsGet(url) {
+    try { var h = new URL(url).hostname, v = corsMap()[h]; return v && Date.now() - v.t < CORS_TTL ? !!v.ok : undefined; } catch (e) { return undefined; }
+  }
+  function corsSet(host, ok) {
+    if (!host) return;
+    try {
+      var m = corsMap(), keys = Object.keys(m);
+      if (keys.length > 200) keys.slice(0, keys.length - 200).forEach(function (k) { delete m[k]; });
+      m[host] = { ok: !!ok, t: Date.now() };
+      localStorage.setItem(CORS_KEY, JSON.stringify(m));
+    } catch (e) {}
+  }
+
   function stopWorker() { if (state.worker) { state.worker.terminate(); state.worker = null; } }
 
   async function start() {
@@ -197,6 +214,7 @@
     var firstSave = !state.saved && $('saveCert').checked;
     w.onmessage = async function (ev) {
       var m = ev.data;
+      if (m.type === 'cors') { corsSet(m.host, m.ok); return; }
       if (m.type === 'progress') {
         progress(m.phase, m.frac, m.phase === 'download' && m.bytes ? LTR('(' + mb(m.bytes) + (m.total ? ' / ' + mb(m.total) : '') + ')') : '');
       } else if (m.type === 'error') {
@@ -210,7 +228,7 @@
     };
     w.onerror = function () { stopWorker(); view('form'); showErr(MSG.memory); };
     var msg = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: CFG.api + '/proxy' };
-    if (state.ipa) msg.file = state.ipa; else { msg.url = a.url; msg.size = a.size || 0; }
+    if (state.ipa) msg.file = state.ipa; else { msg.url = a.url; msg.size = a.size || 0; msg.direct = corsGet(a.url); }
     w.postMessage(msg);
   }
 
