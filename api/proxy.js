@@ -2,31 +2,22 @@
 // Streams an IPA from a catalog host that does not send CORS headers, so the browser
 // can sign it locally. Not an open proxy: first hop must be a catalog host, every hop
 // must be public HTTPS, size is capped, callers are same-site and rate-limited.
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { readFileSync } from 'node:fs';
 import { json, env, clientIp, checkOrigin, cors, rateLimit } from './_lib/guard.js';
+import { publicHttps, plausibleHost } from './_lib/net.js';
+import { blobToken, readJson } from './_lib/blob.js';
 
 const CATALOG_HOSTS = new Set(JSON.parse(readFileSync(new URL('./_lib/catalog-hosts.json', import.meta.url), 'utf8')));
 const extra = () => env('PROXY_EXTRA_HOSTS', '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
-function privateIp(ip) {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
-  }
-  const v = ip.toLowerCase();
-  return v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80') || v.startsWith('::ffff:') || v.startsWith('64:ff9b');
-}
-async function publicHttps(u) {
-  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
-  if (isIP(u.hostname.replace(/^\[|\]$/g, ''))) return false;
-  if (!u.hostname.includes('.') || /\.(local|internal|localhost)$/i.test(u.hostname)) return false;
-  try {
-    const addrs = await lookup(u.hostname, { all: true });
-    return addrs.length > 0 && addrs.every((a) => !privateIp(a.address));
-  } catch { return false; }
+// Hosts of the latest refreshed catalog (written by /api/catalog-refresh), cached per instance.
+let live = { at: 0, hosts: new Set() };
+async function liveHosts() {
+  if (Date.now() - live.at < 10 * 60 * 1000 || !blobToken()) return live.hosts;
+  live.at = Date.now();
+  const d = await readJson('catalog-hosts.json');
+  if (d && Array.isArray(d.hosts)) live.hosts = new Set(d.hosts.map((h) => String(h).toLowerCase()).filter(plausibleHost).slice(0, 5000));
+  return live.hosts;
 }
 
 export function OPTIONS(req) {
@@ -46,7 +37,8 @@ export async function GET(req) {
   try { url = new URL(raw); } catch { return json(400, { error: 'url' }, h); }
   if (raw.length > 2048) return json(400, { error: 'url' }, h);
   const host = url.hostname.toLowerCase();
-  if (!CATALOG_HOSTS.has(host) && !extra().includes(host)) return json(403, { error: 'host' }, h);
+  if (!CATALOG_HOSTS.has(host) && !extra().includes(host) && !(await liveHosts()).has(host)) return json(403, { error: 'host' }, h);
+  const range = /^bytes=\d{1,15}-\d{0,15}$/.test(req.headers.get('range') || '') ? req.headers.get('range') : null;
 
   const max = Number(env('MAX_IPA_BYTES', 2 * 1024 ** 3));
   const ctrl = new AbortController();
@@ -55,7 +47,7 @@ export async function GET(req) {
   try {
     for (let hop = 0; hop < 6; hop++) {
       if (!(await publicHttps(url))) return json(403, { error: 'target' }, h);
-      res = await fetch(url, { redirect: 'manual', signal: ctrl.signal, headers: { 'user-agent': 'Madar-Signer/1.0', accept: '*/*' } });
+      res = await fetch(url, { redirect: 'manual', signal: ctrl.signal, headers: { 'user-agent': 'Madar-Signer/1.0', accept: '*/*', ...(range ? { range } : {}) } });
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
         url = new URL(res.headers.get('location'), url);
         try { await res.body?.cancel(); } catch {}
@@ -65,7 +57,8 @@ export async function GET(req) {
     }
   } catch { return json(502, { error: 'upstream' }, h); }
   finally { clearTimeout(timer); }
-  if (!res || res.status >= 300) return json(502, { error: 'upstream', status: res?.status || 0 }, h);
+  if (res && (res.status === 404 || res.status === 410)) { try { await res.body?.cancel(); } catch {} return json(410, { error: 'gone', status: res.status }, h); }
+  if (!res || res.status >= 300) { try { await res?.body?.cancel(); } catch {} return json(502, { error: 'upstream', status: res?.status || 0 }, h); }
   const len = Number(res.headers.get('content-length') || 0);
   if (len > max) { try { await res.body?.cancel(); } catch {} return json(413, { error: 'size', max }, h); }
 
@@ -85,5 +78,8 @@ export async function GET(req) {
     'x-content-type-options': 'nosniff',
   };
   if (len && !res.headers.get('content-encoding')) headers['content-length'] = String(len);
-  return new Response(capped, { status: 200, headers });
+  const partial = range && res.status === 206 && res.headers.get('content-range');
+  if (partial) headers['content-range'] = res.headers.get('content-range');
+  // Streamed through as it arrives (no buffering), so the browser sees progress immediately.
+  return new Response(capped, { status: partial ? 206 : 200, headers });
 }

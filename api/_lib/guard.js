@@ -79,3 +79,11 @@ export const RE = {
   version: /^[0-9A-Za-z.+-]{1,32}$/,
 };
 export const cleanTitle = (s) => String(s || 'App').replace(/[\u0000-\u001f\u007f<>&"']/g, '').trim().slice(0, 64) || 'App';
+
+/** Vercel Cron sends "Authorization: Bearer $CRON_SECRET". */
+export function cronAuthorized(req) {
+  const secret = env('CRON_SECRET', '');
+  const got = Buffer.from(req.headers.get('authorization') || '');
+  const want = Buffer.from('Bearer ' + secret);
+  return secret.length >= 16 && got.length === want.length && timingSafeEqual(got, want);
+}

@@ -23,6 +23,7 @@
     sign: 'تعذّر التوقيع',
     cors: 'تعذّر تنزيل الملف من المصدر',
     fetch: 'المصدر رفض التنزيل',
+    gone: 'الملف انحذف من المصدر',
     net: 'تحقق من الاتصال',
     rate: 'محاولات كثيرة، حاول بعد قليل',
     toobig: 'الملف أكبر من الحد',
@@ -74,17 +75,11 @@
   dropify('ipaDrop', 'ipaInput');
 
   function loadCatalogApp(id) {
-    return new Promise(function (res) {
-      if (window.MADAR_CATALOG) return res(find());
-      var s = document.createElement('script'); s.src = 'catalog-data.js';
-      s.onload = function () { res(find()); }; s.onerror = function () { res(null); };
-      document.head.appendChild(s);
-    });
-    function find() {
-      var apps = (window.MADAR_CATALOG && window.MADAR_CATALOG.apps) || [];
+    return window.MadarCatalog.load().then(function (cat) {
+      var apps = (cat && cat.apps) || [];
       for (var i = 0; i < apps.length; i++) if (String(apps[i].id) === String(id)) return apps[i];
       return null;
-    }
+    }, function () { return null; });
   }
 
   /* ---------- certificate ---------- */
@@ -215,7 +210,7 @@
     };
     w.onerror = function () { stopWorker(); view('form'); showErr(MSG.memory); };
     var msg = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: CFG.api + '/proxy' };
-    if (state.ipa) msg.file = state.ipa; else msg.url = a.url;
+    if (state.ipa) msg.file = state.ipa; else { msg.url = a.url; msg.size = a.size || 0; }
     w.postMessage(msg);
   }
 

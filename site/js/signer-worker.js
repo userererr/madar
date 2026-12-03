@@ -10,22 +10,24 @@ var MAX_BYTES = 2 * 1024 * 1024 * 1024;
 function post(type, data) { self.postMessage(Object.assign({ type: type }, data || {})); }
 function err(code, detail) { var e = new Error(detail || code); e.code = code; return e; }
 
-async function download(url, proxy) {
+async function download(url, proxy, hint) {
   var res = null, via = 'direct';
   try {
     res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
+    if (res.status === 404 || res.status === 410) throw err('gone', String(res.status));
     if (!res.ok) res = null;
-  } catch (e) { res = null; }
+  } catch (e) { if (e && e.code === 'gone') throw e; res = null; }
   if (!res && proxy) {
     via = 'proxy';
     try { res = await fetch(proxy + (proxy.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(url), { credentials: 'omit' }); }
     catch (e) { throw err('net'); }
     if (res.status === 429) throw err('rate');
     if (res.status === 413) throw err('toobig');
+    if (res.status === 410) throw err('gone');
     if (!res.ok) throw err('fetch', String(res.status));
   }
   if (!res) throw err('cors');
-  var total = Number(res.headers.get('content-length')) || 0;
+  var total = Number(res.headers.get('content-length')) || Number(hint) || 0;
   if (total > MAX_BYTES) throw err('toobig');
   var reader = res.body.getReader(), parts = [], got = 0, last = 0;
   for (;;) {
@@ -34,7 +36,7 @@ async function download(url, proxy) {
     parts.push(r.value); got += r.value.length;
     if (got > MAX_BYTES) throw err('toobig');
     var now = Date.now();
-    if (now - last > 120) { last = now; post('progress', { phase: 'download', frac: total ? got / total : 0, bytes: got, total: total, via: via }); }
+    if (now - last > 120) { last = now; post('progress', { phase: 'download', frac: total ? Math.min(1, got / total) : 0, bytes: got, total: total, via: via }); }
   }
   post('progress', { phase: 'download', frac: 1, bytes: got, total: got, via: via });
   return new Blob(parts);
@@ -46,7 +48,7 @@ self.onmessage = async function (ev) {
   try {
     var t0 = Date.now();
     var initP = MadarSignCore.init(WASM_URL);
-    var blob = m.file || (m.url ? await download(m.url, m.proxy) : null);
+    var blob = m.file || (m.url ? await download(m.url, m.proxy, m.size) : null);
     if (!blob) throw err('noipa');
     if (blob.size > MAX_BYTES) throw err('toobig');
     await initP;

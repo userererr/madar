@@ -1,6 +1,6 @@
 // Temporary storage for signed IPAs on Vercel Blob (the project's connected Blob store).
 // The read-write token stays on the server; browsers only get a one-file client token.
-import { head, list, del } from '@vercel/blob';
+import { head, list, del, put, get } from '@vercel/blob';
 import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 import { env } from './guard.js';
 
@@ -40,4 +40,25 @@ export async function sweep(maxAgeSec, budgetMs = 8000) {
     cursor = page.hasMore ? page.cursor : undefined;
   } while (cursor && Date.now() - t0 < budgetMs);
   return n;
+}
+
+// ---- small JSON documents (catalog, its link-health state, proxy host list) ----
+export async function readJson(pathname) {
+  try {
+    const r = await get(pathname, { access: 'public', token: blobToken(), useCache: false });
+    if (!r || r.statusCode !== 200) return null;
+    return JSON.parse(await new Response(r.stream).text());
+  } catch { return null; }
+}
+export async function readStream(pathname) {
+  try {
+    const r = await get(pathname, { access: 'public', token: blobToken() });
+    return r && r.statusCode === 200 ? r : null;
+  } catch { return null; }
+}
+export async function writeJson(pathname, data, maxAge = 60) {
+  return put(pathname, JSON.stringify(data), {
+    access: 'public', token: blobToken(), contentType: 'application/json; charset=utf-8',
+    addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: maxAge,
+  });
 }

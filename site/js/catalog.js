@@ -1,5 +1,6 @@
 'use strict';
-const catalog=(window.MADAR_CATALOG&&window.MADAR_CATALOG.apps)||[];
+window.MadarCatalog.load().catch(()=>({apps:[]})).then(cat=>{
+const catalog=(cat&&cat.apps)||[];
 const $=id=>document.getElementById(id);
 const list=$('list'),tabsEl=$('tabs'),q=$('q'),more=$('more'),back=$('back');
 const PAGE=60;
@@ -59,3 +60,4 @@ list.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.
 $('x').addEventListener('click',close);back.addEventListener('click',e=>{if(e.target===back)close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 render();
+});
