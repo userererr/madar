@@ -23,7 +23,7 @@ tabsEl.classList.remove('sk');tabsEl.innerHTML=tabs.map(([l,n])=>`<button class=
 const signHref=a=>'signing.html?app='+encodeURIComponent(a.id);
 function row(a){
   const v=ver(a.version);
-  return `<div class="row" role="button" tabindex="0" data-id="${esc(a.id)}">${icon(a)}<span class="info"><span class="name">${esc(clean(a.name))}</span><span class="sub">${esc(a.category)}${v?` · <span dir="ltr">${esc(v)}</span>`:''}</span></span><a class="pill" href="${signHref(a)}" data-sign aria-label="توقيع ${esc(clean(a.name))}">توقيع</a></div>`;
+  return `<div class="row" role="button" tabindex="0" data-id="${esc(a.id)}">${icon(a)}<span class="info"><span class="name">${esc(clean(a.name))}</span><span class="sub">${esc(a.category)}${v?` · <span dir="ltr">${esc(v)}</span>`:''}</span></span><a class="pill" href="${signHref(a)}" data-sign aria-label="تثبيت ${esc(clean(a.name))}">تثبيت</a></div>`;
 }
 function match(a,s){
   if(active!=='الكل'&&!(active==='التطبيقات'?a.category!=='الألعاب':a.category===active))return false;
