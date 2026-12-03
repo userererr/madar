@@ -14,7 +14,7 @@ const baseHeaders = Object.fromEntries(vercel.headers[0].headers.map((h) => [h.k
 // Local only: allow e.g. a local S3 emulator (http://127.0.0.1:4569) in connect-src.
 if (process.env.DEV_EXTRA_CONNECT) baseHeaders['Content-Security-Policy'] = baseHeaders['Content-Security-Policy'].replace("connect-src 'self' https:", "connect-src 'self' https: " + process.env.DEV_EXTRA_CONNECT);
 delete baseHeaders['Strict-Transport-Security'];
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.txt': 'text/plain' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const PORT = Number(process.env.PORT || 8787);
 
 http.createServer(async (req, res) => {

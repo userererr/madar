@@ -19,7 +19,7 @@ const order=['الألعاب','تواصل','ترفيه','صور وفيديو','�
 let active='الكل',limit=PAGE,result=[],lastFocus=null;
 $('total').textContent=num(catalog.length)+' تطبيق';
 const tabs=[['الكل',catalog.length],['التطبيقات',catalog.filter(a=>a.category!=='الألعاب').length],...order.filter(c=>counts.has(c)).map(c=>[c,counts.get(c)])];
-tabsEl.innerHTML=tabs.map(([l,n])=>`<button class="tab${l==='الكل'?' on':''}" type="button" role="tab" aria-selected="${l==='الكل'}" data-f="${esc(l)}">${esc(l)}<b>${num(n)}</b></button>`).join('');
+tabsEl.classList.remove('sk');tabsEl.innerHTML=tabs.map(([l,n])=>`<button class="tab${l==='الكل'?' on':''}" type="button" role="tab" aria-selected="${l==='الكل'}" data-f="${esc(l)}">${esc(l)}<b>${num(n)}</b></button>`).join('');
 const signHref=a=>'signing.html?app='+encodeURIComponent(a.id);
 function row(a){
   const v=ver(a.version);
@@ -30,20 +30,21 @@ function match(a,s){
   return !s||`${a.name} ${a.category} ${a.developer} ${a.bundle}`.toLowerCase().includes(s);
 }
 function meta(){
+  $('promo').hidden=!!q.value.trim()||active!=='الكل';
   $('empty').style.display=result.length?'none':'block';
   list.style.display=result.length?'':'none';
   more.style.display=result.length>limit?'block':'none';
   more.textContent='المزيد · '+num(result.length-limit);
 }
-function render(){result=catalog.filter(a=>match(a,q.value.trim().toLowerCase()));list.innerHTML=result.slice(0,limit).map(row).join('');meta()}
+function render(){list.removeAttribute('aria-busy');list.classList.add('in');result=catalog.filter(a=>match(a,q.value.trim().toLowerCase()));list.innerHTML=result.slice(0,limit).map(row).join('');meta()}
 function appendMore(){const f=limit;limit+=PAGE;list.insertAdjacentHTML('beforeend',result.slice(f,limit).map(row).join(''));meta()}
 function open(id){
   const a=catalog.find(x=>x.id===id);if(!a)return;
   $('sIcon').innerHTML=icon(a);
   $('sTitle').textContent=clean(a.name);
   $('sSub').textContent=a.developer||'';
-  const c=[a.category];const v=ver(a.version);if(v)c.push('الإصدار '+LTR(v));if(a.minOS)c.push(LTR('iOS '+a.minOS+'+'));if(a.size)c.push(LTR(size(a.size)));
-  $('sChips').innerHTML=c.map(x=>`<span>${esc(x)}</span>`).join('');
+  const c=[['الفئة',a.category]];const v=ver(a.version);if(v)c.push(['الإصدار',LTR(v)]);if(a.minOS)c.push(['iOS',LTR(a.minOS+'+')]);if(a.size)c.push(['الحجم',LTR(size(a.size))]);
+  $('sChips').innerHTML=c.map(([k,x])=>`<div><small>${esc(k)}</small><b>${esc(x)}</b></div>`).join('');
   $('sDesc').textContent=(a.description||'').slice(0,300);
   $('sSign').href=signHref(a);
   const l=safeUrl(a.url);$('sSrc').href=l||'https://fastsign.dev/repo.json';
