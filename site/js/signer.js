@@ -264,7 +264,7 @@
       var e = document.createElement('bdi'); e.dir = 'ltr'; if (p[0]) e.className = p[0]; e.textContent = p[1]; sub.appendChild(e);
     });
     var install = $('installBtn');
-    install.hidden = true; $('safariNote').hidden = true;
+    install.hidden = true;
 
     progress('upload', 0);
     try {
@@ -278,8 +278,7 @@
       var u = await r.json();
       await uploadBlob(u, blob);
       install.href = u.installUrl; install.hidden = false;
-      $('safariNote').hidden = !iosNotSafari();
-      $('dNote').textContent = 'الرابط صالح حتى ' + LTR(new Date(u.expiresAt).toLocaleTimeString('ar-SA-u-nu-latn', { hour: '2-digit', minute: '2-digit' })) + ' · يتطلب جهازًا مسجّلًا في الشهادة';
+      $('dNote').textContent = '';
     } catch (e) {
       $('dNote').textContent = e.code === 'off' ? 'التثبيت المباشر غير مفعّل بعد · نزّل الملف' : (MSG[e.code] || MSG.upload) + ' · نزّل الملف بدلًا من ذلك';
     }
