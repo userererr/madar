@@ -135,6 +135,7 @@
     if (state.ent) o.entitlements = await readBuf(state.ent);
     o.removeExtensions = $('tExt').checked; o.removeWatch = $('tWatch').checked;
     o.removeSupportedDevices = $('tDevices').checked; o.fileSharing = $('tFiles').checked; o.sha256Only = $('tSha').checked;
+    o.clone = $('tClone').checked;
     return o;
   }
   function code(c) { var e = new Error(c); e.code = c; return e; }

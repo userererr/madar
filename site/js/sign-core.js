@@ -448,6 +448,12 @@
 
       progress('sign', 0);
       var o = job.options || {};
+      if (o.clone) {   // second copy beside the original: new bundle id (zsign carries it into plugins) + name
+        o = Object.assign({}, o);
+        var bid0 = String(before.CFBundleIdentifier || '');
+        if (!o.bundleId && bid0) o.bundleId = bid0 + '.copy';
+        if (!o.name) o.name = String(before.CFBundleDisplayName || before.CFBundleName || 'App').slice(0, 60) + ' 2';
+      }
       FS().writeFile(assets + '/k.p12', new Uint8Array(job.p12));
       FS().writeFile(assets + '/p.mobileprovision', new Uint8Array(job.prov));
       var ent = '';
