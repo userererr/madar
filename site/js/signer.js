@@ -33,17 +33,19 @@
     input: 'تحقق من الخيارات المتقدمة'
   };
 
-  var state = { ipa: null, app: null, p12: null, prov: null, ent: null, saved: null, worker: null, url: null };
+  var state = { ipa: null, app: null, p12: null, prov: null, ent: null, saved: null, worker: null, url: null, icon: null };
 
   /* ---------- icon ---------- */
   function iconHTML(src, letter) {
-    var u = safeUrl(src || '');
+    var u = /^blob:/.test(src || '') ? src : safeUrl(src || '');
     return u ? '<img class="ico" src="' + esc(u) + '" alt="" data-l="' + esc(letter) + '">' : '<span class="ico fb">' + esc(letter) + '</span>';
   }
   document.addEventListener('error', function (e) {
     var i = e.target;
     if (i.tagName === 'IMG' && i.dataset.l !== undefined) { var s = document.createElement('span'); s.className = i.className + ' fb'; s.textContent = i.dataset.l; i.replaceWith(s); }
   }, true);
+
+  function setIcon(u) { if (state.icon && state.icon !== u) URL.revokeObjectURL(state.icon); state.icon = u; }
 
   /* ---------- source: catalog app or own file ---------- */
   function showSource() {
@@ -55,7 +57,7 @@
       $('ipaName').textContent = a.name;
       $('ipaSub').textContent = 'من المكتبة' + (a.version && a.version !== '—' ? ' · ' + LTR(a.version) : '') + (a.size ? ' · ' + mb(a.size) : '');
     } else if (state.ipa) {
-      $('ipaIcon').innerHTML = '<span class="ico fb">IPA</span>';
+      $('ipaIcon').innerHTML = state.icon ? iconHTML(state.icon, 'IPA') : '<span class="ico fb">IPA</span>';
       $('ipaName').textContent = state.ipa.name;
       $('ipaSub').textContent = mb(state.ipa.size);
     }
@@ -66,10 +68,12 @@
     if (!/\.ipa$/i.test(f.name)) { showErr(MSG.notipa); this.value = ''; return; }
     if (f.size > CFG.maxIpaMB * 1048576) { showErr(MSG.toobig); this.value = ''; return; }
     state.ipa = f; state.app = null; showErr(''); showSource();
+    setIcon(null);
+    if (window.MadarIpaIcon && window.fflate) MadarIpaIcon.extract(f).then(function (u) { if (state.ipa === f) { setIcon(u); showSource(); } else if (u) URL.revokeObjectURL(u); });
     if (history.replaceState && location.search) history.replaceState(null, '', location.pathname);
   });
   $('ipaClear').addEventListener('click', function () {
-    state.ipa = null; state.app = null; $('ipaInput').value = ''; showSource();
+    state.ipa = null; state.app = null; setIcon(null); $('ipaInput').value = ''; showSource();
     if (history.replaceState && location.search) history.replaceState(null, '', location.pathname);
   });
   dropify('ipaDrop', 'ipaInput');
@@ -205,7 +209,7 @@
 
     skip = { download: !!state.ipa, upload: false };
     var a = state.app;
-    $('bApp').innerHTML = a ? iconHTML(a.icon, String(a.name).slice(0, 1)) : '<span class="ico fb">IPA</span>';
+    $('bApp').innerHTML = a ? iconHTML(a.icon, String(a.name).slice(0, 1)) : (state.icon ? iconHTML(state.icon, 'IPA') : '<span class="ico fb">IPA</span>');
     $('bName').textContent = a ? a.name : state.ipa.name;
     view('busy'); progress(skip.download ? 'read' : 'download', 0);
 
@@ -256,7 +260,7 @@
     var fname = (meta.name || 'app').replace(/[^\w\u0600-\u06FF.-]+/g, '_').slice(0, 60) + '-signed.ipa';
     $('dlBtn').href = state.url; $('dlBtn').setAttribute('download', fname);
     var a = state.app;
-    $('dApp').innerHTML = a ? iconHTML(a.icon, String(meta.name).slice(0, 1)) : '<span class="ico fb">' + esc(String(meta.name).slice(0, 1)) + '</span>';
+    $('dApp').innerHTML = a ? iconHTML(a.icon, String(meta.name).slice(0, 1)) : (state.icon ? iconHTML(state.icon, String(meta.name).slice(0, 1)) : '<span class="ico fb">' + esc(String(meta.name).slice(0, 1)) + '</span>');
     $('dName').textContent = meta.name;
     var sub = $('dSub'); sub.textContent = '';
     [['bid', meta.bundleId], ['', meta.version], ['', mb(blob.size).replace(/[\u2066\u2069]/g, '')]].forEach(function (p, i) {
