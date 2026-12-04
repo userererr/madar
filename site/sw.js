@@ -3,7 +3,7 @@
    - Fonts, icons, category art (fixed file names that never change in place): cache-first.
    - /api/*, cross-origin requests, non-GET: never touched.
    Bump VERSION to drop every old cache on the next visit. */
-const VERSION = 'madar-v2-2026-12-05a';
+const VERSION = 'madar-v2-2026-12-05b';
 const SHELL = ['/', '/index.html', '/signing.html', '/sources.html', '/news.html', '/settings.html', '/css/app.css', '/fonts/fonts.css', '/js/boot.js', '/js/shell.js'];
 const STATIC = /^\/(fonts|icons|img)\//;
 
