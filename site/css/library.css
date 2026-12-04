@@ -107,7 +107,7 @@ footer a{color:var(--peach)}
 .desc{margin:14px 2px 16px;color:var(--text);opacity:.88;font-size:13.5px;line-height:1.8;unicode-bidi:plaintext;text-align:start;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .desc:empty{display:none}
 .stats:empty{display:none}
-.acts{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px}
+.acts{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
 .desc+.acts{margin-top:0}
 .acts .btn{min-height:52px;border-radius:16px}
 .note{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;color:var(--dim);font-size:12px;text-align:center}

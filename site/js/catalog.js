@@ -49,7 +49,6 @@ function open(id){
   $('sChips').innerHTML=c.map(([k,x])=>`<div><small>${esc(k)}</small><b>${esc(x)}</b></div>`).join('');
   $('sDesc').textContent=(a.description||'').slice(0,300);
   $('sSign').href=signHref(a);
-  const l=safeUrl(a.url);$('sSrc').href=l||'https://fastsign.dev/repo.json';
   lastFocus=document.activeElement;back.classList.add('open');document.body.style.overflow='hidden';$('x').focus({preventScroll:true});
 }
 function close(){if(!back.classList.contains('open'))return;back.classList.remove('open');document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
