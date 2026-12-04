@@ -10,11 +10,14 @@
   var ORDER = ['الألعاب', 'تواصل', 'ترفيه', 'صور وفيديو', 'موسيقى', 'إنتاجية', 'أدوات', 'صحة ولياقة', 'تعليم', 'سفر وملاحة', 'تسوق', 'أخرى'];
 
   M.Catalog = window.MadarCatalog;
+  var statsP = fetch('/api/stats', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : { top: [] }; }).catch(function () { return { top: [] }; });
   window.MadarCatalog.load().catch(function () { return { apps: [] }; }).then(function (cat) {
     var apps = ((cat && cat.apps) || []).map(function (a) {
       return { k: 'lib:' + a.id, id: a.id, name: a.name, icon: a.icon, version: a.version, size: a.size, minOS: a.minOS, developer: a.developer, category: a.category, date: a.date, url: a.url, lib: true, desc: a.description || '', _s: (M.clean(a.name) + ' ' + a.name + ' ' + (a.developer || '') + ' ' + a.id).toLowerCase() };
     });
     var byId = {}; apps.forEach(function (a) { byId[a.id] = a; });
+    M.libApps = apps;
+    M.certBanner(document.getElementById('banner'), true);
     var list = $('list'), q = $('q'), more = $('sentinel');
     var active = 'الكل', shown = 0, result = [];
     $('total').textContent = M.num(apps.length) + ' ' + T('lib.apps');
@@ -24,7 +27,8 @@
       return '<div class="row" role="button" tabindex="0" data-id="' + esc(a.id) + '">' + M.ico(a.icon, a.name) + (upd ? '<i class="bdg" aria-hidden="true"></i>' : '') +
         '<span class="info"><span class="name">' + esc(M.clean(a.name)) + '</span><span class="sub">' + M.icon(a.category) + '<span class="c">' + esc(T('c.' + a.category)) + '</span>' +
         (v ? '<i>·</i><bdi dir="ltr">' + esc(v) + '</bdi>' : '') + '</span></span>' +
-        '<a class="pill' + (upd ? ' up' : '') + '" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign>' + esc(T(upd ? 'update' : 'get')) + '</a></div>';
+        '<button class="fav-t' + (M.favs.has(a.k) ? ' on' : '') + '" type="button" data-fav aria-pressed="' + M.favs.has(a.k) + '" aria-label="' + esc(T(M.favs.has(a.k) ? 'a.unfav' : 'a.fav')) + '">' + M.icon('heart') + '</button>' +
+        '<a class="pill' + (upd ? ' up' : '') + '" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign data-track="' + esc(a.id) + '">' + esc(T(upd ? 'update' : 'get')) + '</a></div>';
     }
 
     /* ---------- updates: newest catalog version vs the version you signed ---------- */
@@ -46,15 +50,23 @@
         var u = M.safeUrl(a.icon);
         return '<div class="fc" role="button" tabindex="0" data-id="' + esc(a.id) + '">' + (u ? '<i class="bg" style="background-image:url(&quot;' + esc(u) + '&quot;)"></i>' : '<i class="bg" style="background:radial-gradient(circle at 30% 20%,#e7b77d,#2a2026)"></i>') +
           '<span class="tag">' + esc(T('c.' + a.category)) + '</span><div class="row-in">' + M.ico(a.icon, a.name) + '<span class="t"><b>' + esc(M.clean(a.name)) + '</b><small>' + esc(a.developer || '') + (a.date ? ' · ' + esc(M.date(a.date, { month: 'short', day: 'numeric' })) : '') + '</small></span>' +
-          '<a class="pill" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign>' + esc(T('get')) + '</a></div></div>';
+          '<a class="pill" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign data-track="' + esc(a.id) + '">' + esc(T('get')) + '</a></div></div>';
       }).join('');
     } else $('secNew').hidden = true;
+
+    /* ---------- most downloaded: real anonymous counts only; hidden until there are any ---------- */
+    statsP.then(function (st) {
+      var top = ((st && st.top) || []).filter(function (x) { return x && x.n > 0 && byId[x.id]; }).slice(0, 10);
+      if (!top.length) return;
+      $('top').innerHTML = top.map(function (x) { var a = byId[x.id]; return '<button class="mi" type="button" data-id="' + esc(a.id) + '">' + M.ico(a.icon, a.name) + '<span>' + esc(M.clean(a.name)) + '</span></button>'; }).join('');
+      $('secTop').hidden = false;
+    });
 
     /* ---------- categories ---------- */
     var counts = {}; apps.forEach(function (a) { counts[a.category] = (counts[a.category] || 0) + 1; });
     var cats = ORDER.filter(function (c) { return counts[c]; });
     $('cats').innerHTML = cats.map(function (c) {
-      var f = CAT_IMG[c], img = f ? '<img src="img/categories/' + f + '-192.webp" srcset="img/categories/' + f + '-192.webp 192w, img/categories/' + f + '-384.webp 384w" sizes="46px" width="46" height="46" loading="lazy" decoding="async" alt="' + esc(T('c.' + c)) + '">' : M.icon(c);
+      var f = CAT_IMG[c], img = f ? '<img src="img/categories/' + f + '-192.webp" srcset="img/categories/' + f + '-192.webp 192w, img/categories/' + f + '-384.webp 384w" sizes="44px" width="44" height="44" loading="lazy" decoding="async" alt="' + esc(T('c.' + c)) + '">' : M.icon(c);
       return '<button class="ct lux" type="button" data-cat="' + esc(c) + '"><span class="g' + (f ? ' im' : '') + '">' + img + '</span><span><b>' + esc(T('c.' + c)) + '</b><small>' + M.num(counts[c]) + '</small></span></button>';
     }).join('');
 
@@ -65,7 +77,10 @@
       $('favs').innerHTML = f.slice(0, 20).map(function (x) { var a = byId[x.id]; return '<button class="mi" type="button" data-id="' + esc(a.id) + '">' + M.ico(a.icon, a.name) + '<span>' + esc(M.clean(a.name)) + '</span></button>'; }).join('');
       renderChips();
     }
-    document.addEventListener('madar:favs', renderFavs);
+    document.addEventListener('madar:favs', function () {
+      renderFavs();
+      list.querySelectorAll('.row[data-id]').forEach(function (r) { var a = byId[r.dataset.id], b = r.querySelector('[data-fav]'); if (a && b) { var on = M.favs.has(a.k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
+    });
 
     /* ---------- chips + list ---------- */
     function renderChips() {
@@ -86,6 +101,8 @@
       return !s || a._s.indexOf(s) >= 0;
     }
     function render() {
+      if (isLink(q.value)) return;
+      $('secAll').hidden = false;
       var s = q.value.trim().toLowerCase();
       $('home').hidden = !!s;
       $('allT').textContent = s ? T('sec.results') : T('sec.all');
@@ -125,16 +142,75 @@
     });
     q.addEventListener('blur', function () { setTimeout(function () { sug.hidden = true; }, 120); });
     var t;
-    q.addEventListener('input', function () { $('qClr').hidden = !q.value; suggest(); clearTimeout(t); t = setTimeout(render, 120); });
-    $('qClr').addEventListener('click', function () { q.value = ''; $('qClr').hidden = true; sug.hidden = true; render(); q.focus(); });
+    q.addEventListener('input', function () {
+      $('qClr').hidden = !q.value; clearTimeout(t);
+      if (isLink(q.value)) { sug.hidden = true; t = setTimeout(function () { linkLookup(q.value); }, 150); return; }
+      lbox.hidden = true; linkRes = null; suggest(); t = setTimeout(render, 120);
+    });
+    $('qClr').addEventListener('click', function () { q.value = ''; $('qClr').hidden = true; sug.hidden = true; lbox.hidden = true; linkRes = null; render(); q.focus(); });
+
+    /* ---------- pasted App Store link → is it in the Madar library? (metadata lookup only) ---------- */
+    var lbox = document.createElement('div'); lbox.className = 'lbox'; lbox.hidden = true; lbox.setAttribute('aria-live', 'polite');
+    document.querySelector('.sbar').insertAdjacentElement('afterend', lbox);
+    var linkRes = null, linkSeq = 0;
+    function isLink(v) { return /^\s*(https?:\/\/)?(apps|itunes)\.apple\.com\//i.test(v); }
+    function parseLink(v) {
+      try {
+        var u = new URL(/^https?:/i.test(v.trim()) ? v.trim() : 'https://' + v.trim());
+        if (!/^(apps|itunes)\.apple\.com$/i.test(u.hostname)) return null;
+        var m = /\/id(\d{5,12})(?:\/|$)/.exec(u.pathname) || /^(\d{5,12})$/.exec(u.searchParams.get('id') || '');
+        var cc = (/^\/([a-z]{2})\//i.exec(u.pathname) || [])[1];
+        return m ? { id: m[1], cc: (cc || 'us').toLowerCase() } : null;
+      } catch (e) { return null; }
+    }
+    function lcard(html) { lbox.innerHTML = '<div class="lcard lux">' + html + '</div>'; lbox.hidden = false; }
+    function showList(arr) {
+      $('home').hidden = true; $('allT').textContent = T('sec.results');
+      result = arr; shown = Math.min(PAGE, arr.length); list.removeAttribute('aria-busy');
+      list.innerHTML = arr.slice(0, shown).map(function (a) { return row(a, updSet[a.id]); }).join('');
+      $('empty').hidden = true; list.hidden = !arr.length; $('secAll').hidden = !arr.length; $('allN').textContent = M.num(arr.length);
+    }
+    function linkLookup(v) {
+      var p = parseLink(v), seq = ++linkSeq;
+      $('secAll').hidden = false;
+      if (!p) { showList([]); lcard('<p class="lmsg bad">' + esc(T('lk.bad')) + '</p>'); return; }
+      showList([]);
+      lcard('<span class="lic sk"></span><span class="lt2"><b class="sk-t"></b><small>' + esc(T('lk.busy')) + '</small></span>');
+      fetch('/api/appstore?appid=' + p.id + '&cc=' + p.cc, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+        if (seq !== linkSeq) return;
+        var x = j && j.app;
+        if (!x) { lcard('<p class="lmsg">' + esc(T('lk.none')) + '</p>' + (M.safeUrl(j && j.url) ? '<a class="btn sm" href="' + esc(j.url) + '" target="_blank" rel="noopener">' + esc(T('lk.open')) + '</a>' : '')); return; }
+        var b = String(x.bundleId || '').toLowerCase(), n = M.clean(x.name || '').toLowerCase();
+        var hit = apps.filter(function (a) { return String(a.id).toLowerCase() === b; });
+        if (!hit.length && n.length >= 3) {
+          var byName = apps.filter(function (a) { return M.clean(a.name).toLowerCase() === n; });
+          if (byName.length === 1) hit = byName;
+        }
+        var head = (M.safeUrl(x.icon) ? '<img class="lic" src="' + esc(x.icon) + '" alt="" width="52" height="52" decoding="async">' : '<span class="lic sk"></span>') +
+          '<span class="lt2"><b>' + esc(x.name) + '</b><small>' + esc(x.developer || '') + '</small></span>';
+        if (hit.length) {
+          lcard(head + '<span class="ltag ok">' + esc(T('lk.found')) + '</span>');
+          showList(hit); M.openApp(hit[0]);
+        } else {
+          lcard(head + '<p class="lmsg">' + esc(T('lk.none')) + '</p><a class="btn sm" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(T('lk.open')) + '</a>');
+        }
+      }).catch(function () { if (seq === linkSeq) lcard('<p class="lmsg bad">' + esc(T('lk.err')) + '</p>'); });
+    }
 
     /* ---------- events ---------- */
     function openId(id) { var a = byId[id]; if (a) M.openApp(a); }
     function onTap(e) {
       if (e.target.closest('[data-sign]')) return;
+      var fb = e.target.closest('[data-fav]');
+      if (fb) {
+        var a = byId[fb.closest('[data-id]').dataset.id]; if (!a) return;
+        var on = M.favs.toggle({ k: a.k, id: a.id, name: a.name, icon: a.icon, lib: true, src: '' });
+        fb.classList.toggle('on', on); fb.setAttribute('aria-pressed', on); fb.setAttribute('aria-label', T(on ? 'a.unfav' : 'a.fav'));
+        document.dispatchEvent(new CustomEvent('madar:favs')); return;
+      }
       var r = e.target.closest('[data-id]'); if (r) openId(r.dataset.id);
     }
-    [list, rail, $('upd'), $('favs')].forEach(function (x) {
+    [list, rail, $('upd'), $('favs'), $('top')].forEach(function (x) {
       x.addEventListener('click', onTap);
       x.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-id]')) { e.preventDefault(); openId(e.target.dataset.id); } });
     });

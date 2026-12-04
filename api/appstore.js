@@ -1,4 +1,6 @@
-// GET /api/appstore?id=<bundle id>&name=<app name>
+// GET /api/appstore?id=<bundle id>&name=<app name>   → screenshots for the app sheet
+// GET /api/appstore?appid=<numeric App Store id>&cc=<country> → name, bundle id, icon of a pasted App Store link
+//   (metadata only: nothing is ever downloaded or converted from the App Store)
 // Real App Store screenshots for an app sheet, from Apple's free public iTunes Lookup API.
 // 1) lookup by exact bundle id; 2) only if that finds nothing, a search by name that is accepted
 // only when the App Store title matches the cleaned name exactly (case-insensitive) AND the
@@ -33,6 +35,7 @@ export async function GET(req) {
   if (!origin) return json(403, { error: 'origin' });
   const h = cors(origin);
   const sp = new URL(req.url).searchParams;
+  if (sp.has('appid')) return byAppId(req, sp, h);
   const id = sp.get('id') || '', name = clean(sp.get('name')).slice(0, 80);
   if (!RE.bundle.test(id)) return json(400, { error: 'input' }, h);
   const key = id + '|' + name;
@@ -49,6 +52,26 @@ export async function GET(req) {
       }
       out = r ? { shots: shape(r), via, trackId: r.trackId } : { shots: [] };
     } catch { return json(502, { error: 'upstream', shots: [] }, h); }
+    if (cache.size > 2000) cache.delete(cache.keys().next().value);
+    cache.set(key, out);
+  }
+  return json(200, out, { ...h, 'cache-control': 'public, max-age=86400', 'cdn-cache-control': 'public, s-maxage=86400, stale-while-revalidate=604800' });
+}
+
+async function byAppId(req, sp, h) {
+  const appid = sp.get('appid') || '', cc = (sp.get('cc') || 'us').toLowerCase();
+  if (!/^\d{5,12}$/.test(appid) || !/^[a-z]{2}$/.test(cc)) return json(400, { error: 'input' }, h);
+  const key = 'app:' + appid + ':' + cc;
+  let out = cache.get(key);
+  if (!out) {
+    if (!(await rateLimit('as', clientIp(req), Number(env('RATE_APPSTORE_PER_10MIN', 60)), 600))) return json(429, { error: 'rate' }, h);
+    try {
+      let r = (await get(`https://itunes.apple.com/lookup?id=${appid}&country=${cc}&entity=software`)).results?.[0];
+      if (!r && cc !== 'us') r = (await get(`https://itunes.apple.com/lookup?id=${appid}&country=us&entity=software`)).results?.[0];
+      const icon = r && [r.artworkUrl512, r.artworkUrl100, r.artworkUrl60].find((u) => /^https:\/\/[a-z0-9-]+\.mzstatic\.com\//.test(u || ''));
+      const url = r && /^https:\/\/apps\.apple\.com\//.test(r.trackViewUrl || '') ? r.trackViewUrl.split('?')[0] : `https://apps.apple.com/${cc}/app/id${appid}`;
+      out = r ? { app: { id: r.trackId, name: String(r.trackName || '').slice(0, 120), bundleId: String(r.bundleId || ''), developer: String(r.artistName || '').slice(0, 80), icon: icon ? sized(icon, 256).replace(/\/256x0w\.webp$/, '/256x256bb.png') : '', url } } : { app: null, url };
+    } catch { return json(502, { error: 'upstream' }, h); }
     if (cache.size > 2000) cache.delete(cache.keys().next().value);
     cache.set(key, out);
   }

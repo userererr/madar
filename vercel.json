@@ -35,6 +35,9 @@
     },
     "api/appstore.js": {
       "maxDuration": 20
+    },
+    "api/stats.js": {
+      "maxDuration": 10
     }
   },
   "headers": [

@@ -33,7 +33,7 @@
     'lib.title': ['المكتبة', 'Library'], 'lib.apps': ['تطبيق', 'apps'],
     'search': ['ابحث عن تطبيق', 'Search apps'], 'search.src': ['ابحث في مصادرك', 'Search your sources'],
     'sec.updates': ['تحديثات لتطبيقاتك', 'Updates for you'], 'sec.new': ['الأحدث', 'New'],
-    'sec.cats': ['الأقسام', 'Categories'], 'sec.favs': ['المفضلة', 'Favorites'], 'sec.all': ['كل التطبيقات', 'All apps'],
+    'sec.cats': ['الأقسام', 'Categories'], 'sec.top': ['الأكثر تحميل', 'Most downloaded'], 'sec.favs': ['المفضلة', 'Favorites'], 'sec.all': ['كل التطبيقات', 'All apps'],
     'sec.results': ['النتائج', 'Results'], 'see.all': ['الكل', 'See all'],
     'empty': ['لا نتائج', 'No results'], 'get': ['تثبيت', 'Get'], 'update': ['تحديث', 'Update'],
     'cat.all': ['الكل', 'All'], 'cat.apps': ['التطبيقات', 'Apps'], 'cat.games': ['الألعاب', 'Games'], 'cat.fav': ['المفضلة', 'Favorites'],
@@ -44,7 +44,7 @@
     'guide.free': ['توقيع مجاني', 'Free signing'], 'guide.free.sub': ['بحساب Apple العادي', 'With a free Apple ID'],
     'guide.cert': ['شهادة المطوّر', 'Developer certificate'], 'guide.cert.sub': ['وقّع بشهادتك أنت', 'Sign with your own'],
     /* app sheet */
-    'a.sign': ['توقيع وتثبيت', 'Sign & Install'], 'a.about': ['عن التطبيق', 'About'], 'a.tr': ['ترجمة', 'Translate'], 'a.orig': ['النص الأصلي', 'Show original'], 'a.trErr': ['تعذّرت الترجمة، حاول لاحقًا', 'Couldn’t translate, try again later'], 'a.trBusy': ['جارٍ الترجمة…', 'Translating…'], 'a.more': ['المزيد', 'More'],
+    'a.sign': ['توقيع وتثبيت', 'Sign & Install'], 'a.about': ['عن التطبيق', 'About'], 'a.tr': ['ترجمة', 'Translate'], 'a.similar': ['تطبيقات مشابهة', 'Similar apps'], 'cb.sub': ['أضف شهادة جديدة قبل ما تنتهي', 'Add a new certificate before it expires'], 'cb.subx': ['التطبيقات الموقّعة بها لن تفتح. أضف شهادة جديدة', 'Apps signed with it won’t open. Add a new one'], 'cb.go': ['الإعدادات', 'Settings'], 'a.ipa': ['تحميل IPA', 'Download IPA'], 'a.ipaT': ['الملف الأصلي غير الموقّع من مصدره', 'Original unsigned file from its source'], 'lk.busy': ['جارٍ البحث عن التطبيق…', 'Looking up the app…'], 'lk.none': ['هذا التطبيق مو موجود بمكتبة مدار', 'This app isn’t in the Madar library'], 'lk.found': ['موجود بمكتبة مدار', 'In the Madar library'], 'lk.open': ['فتح في App Store', 'Open in App Store'], 'lk.bad': ['الرابط غير صحيح', 'Invalid App Store link'], 'lk.err': ['تعذّر الوصول إلى App Store، حاول لاحقًا', 'Couldn’t reach the App Store, try again later'], 'a.orig': ['النص الأصلي', 'Show original'], 'a.trErr': ['تعذّرت الترجمة، حاول لاحقًا', 'Couldn’t translate, try again later'], 'a.trBusy': ['جارٍ الترجمة…', 'Translating…'], 'a.more': ['المزيد', 'More'],
     'a.shots': ['لقطات', 'Screenshots'], 'a.builds': ['نسخ أخرى', 'Other builds'], 'a.history': ['سجل الإصدارات', 'Version history'],
     'a.info': ['معلومات', 'Information'], 'a.version': ['الإصدار', 'Version'], 'a.size': ['الحجم', 'Size'],
     'a.ios': ['iOS', 'iOS'], 'a.cat': ['القسم', 'Category'], 'a.date': ['التاريخ', 'Updated'], 'a.dev': ['المطوّر', 'Developer'],

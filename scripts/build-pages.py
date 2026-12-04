@@ -104,10 +104,12 @@ SKROW = '<div class="row sk"><span class="ico"></span><span class="info"><i clas
 
 # ---------------- library ----------------
 lib_body = f'''    <section class="lt"><div><h1 data-i18n="lib.title">المكتبة</h1><p class="sub" id="total">&nbsp;</p></div></section>
-    <div class="sbar"><div class="search" role="combobox" aria-haspopup="listbox">{svg(I['search'], '2')}<input id="q" type="search" data-i18n-ph="search" placeholder="ابحث عن تطبيق" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-i18n-aria="search" aria-label="ابحث عن تطبيق"><button class="clr" id="qClr" type="button" hidden aria-label="مسح">{svg(I['x'], '3')}</button><div class="sugg" id="sugg" role="listbox" hidden></div></div></div>
+    <div id="banner"></div>
+    <div class="sbar"><div class="search" role="combobox" aria-haspopup="listbox">{svg(I['search'], '2')}<input id="q" type="search" dir="auto" data-i18n-ph="search" placeholder="ابحث عن تطبيق" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" data-i18n-aria="search" aria-label="ابحث عن تطبيق"><button class="clr" id="qClr" type="button" hidden aria-label="مسح">{svg(I['x'], '3')}</button><div class="sugg" id="sugg" role="listbox" hidden></div></div></div>
     <div id="home">
       <section class="sec" id="secUpd" hidden>{sec_h('sec.updates', 'تحديثات لتطبيقاتك', 'up')}<div class="mini" id="upd"></div></section>
       <section class="sec" id="secNew">{sec_h('sec.new', 'الأحدث', 'sparkle')}<div class="rail" id="rail" aria-busy="true"><div class="fc sk"></div><div class="fc sk"></div><div class="fc sk"></div></div></section>
+      <section class="sec" id="secTop" hidden>{sec_h('sec.top', 'الأكثر تحميل', 'down')}<div class="mini" id="top"></div></section>
       <section class="sec" id="secFav" hidden>{sec_h('sec.favs', 'المفضلة', 'heart')}<div class="mini" id="favs"></div></section>
       <section class="sec">{sec_h('sec.cats', 'الأقسام', 'grid4')}<div class="cats" id="cats"></div></section>
       <section class="sec promos">
@@ -138,7 +140,7 @@ src_body = f'''    <section class="lt"><div><h1 data-i18n="src.title">المصا
     </div>
     <section class="sec" id="appsSec" hidden>
       <div class="sec-h"><span class="glyph">{svg(I['src'], '2')}</span><h2 data-i18n="src.apps">تطبيقات المصادر</h2><span class="ln" aria-hidden="true"></span><small id="appsN" dir="ltr"></small></div>
-      <div class="sbar"><label class="search">{svg(I['search'], '2')}<input id="q" type="search" data-i18n-ph="search.src" placeholder="ابحث في مصادرك" autocomplete="off" spellcheck="false" enterkeyhint="search" data-i18n-aria="search.src" aria-label="ابحث في مصادرك"></label></div>
+      <div class="sbar"><label class="search">{svg(I['search'], '2')}<input id="q" type="search" dir="auto" data-i18n-ph="search.src" placeholder="ابحث في مصادرك" autocomplete="off" spellcheck="false" enterkeyhint="search" data-i18n-aria="search.src" aria-label="ابحث في مصادرك"></label></div>
       <div class="chips" id="chips"></div>
       <div class="list lux" id="list" style="margin-top:12px"></div>
       <div class="empty lux" id="empty" hidden data-i18n="empty">لا نتائج</div>
@@ -294,6 +296,7 @@ def seg(id_, opts):
 def btncell(id_, icon, k, ar, danger=False):
     return f'<button class="cell{" danger" if danger else ""}" type="button" id="{id_}"><span class="tile">{svg(I[icon], "2")}</span><span class="t"><b data-i18n="{k}">{ar}</b></span></button>'
 set_body = f'''    <section class="lt"><div><h1 data-i18n="s.title">الإعدادات</h1></div></section>
+    <div id="banner"></div>
     <div class="narrow-in">
       <div class="g-h" data-i18n="s.look">المظهر</div>
       <div class="group">
@@ -337,7 +340,7 @@ inst_body = f'''    <section class="lt"><div><h1 data-i18n="sg.install">تثبي
     </div></div>'''
 
 pages = [
-    ('index.html', 'lib.title', 'المكتبة', lib_body, ['js/catalog-load.js', 'js/appsheet.js', 'js/library.js'], 'lib'),
+    ('index.html', 'lib.title', 'المكتبة', lib_body, ['js/certstore.js', 'js/catalog-load.js', 'js/appsheet.js', 'js/library.js'], 'lib'),
     ('sources.html', 'src.title', 'المصادر', src_body, ['js/sources-core.js', 'js/appsheet.js', 'js/sources.js'], 'src'),
     ('signing.html', 'sg.title', 'التوقيع', sign_body, ['js/config.js', 'js/plist.js', 'js/certstore.js', 'vendor/vercel-blob/blob-client.js', 'js/catalog-load.js', 'vendor/fflate/fflate.min.js', 'js/ipa-icon.js', 'js/signer.js'], 'sign'),
     ('news.html', 'n.title', 'الأخبار', news_body, ['js/news.js'], 'news'),

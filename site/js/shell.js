@@ -28,6 +28,7 @@
     news: '<rect x="3.5" y="4.5" width="14" height="15" rx="2.5"/><path d="M17.5 8.5h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1M7 8.5h7M7 12h7M7 15.5h4"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     share: '<path d="M12 15V3.5m0 0L8 7.5m4-4 4 4"/><path d="M8 11H6.5A2.5 2.5 0 0 0 4 13.5v4A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-4a2.5 2.5 0 0 0-2.5-2.5H16"/>',
+    box: '<path d="M12 3.2 19.5 7.4v9.2L12 20.8l-7.5-4.2V7.4z"/><path d="m4.8 7.6 7.2 4.1 7.2-4.1M12 11.7v9"/>',
     down: '<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
@@ -178,5 +179,30 @@
     return false;
   }
 
-  Object.assign(M, { icon: icon, esc: esc, safeUrl: safeUrl, clean: clean, ico: ico, toast: toast, sheet: sheet, favs: favs, hist: hist, newerVersion: newerVersion, scroller: sc });
+  /* ---------- anonymous download counter: one tap on Install / Download IPA = +1 for that app id ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-track]'); if (!t) return;
+    var id = t.getAttribute('data-track'); if (!/^[A-Za-z0-9.-]{1,155}$/.test(id || '')) return;
+    var body = JSON.stringify({ id: id });
+    try { if (navigator.sendBeacon && navigator.sendBeacon('/api/stats', new Blob([body], { type: 'application/json' }))) return; } catch (x) {}
+    fetch('/api/stats', { method: 'POST', body: body, headers: { 'content-type': 'application/json' }, keepalive: true, credentials: 'omit' }).catch(function () {});
+  }, true);
+
+  /* ---------- certificate expiry banner (reads the profile summary kept in this browser only) ---------- */
+  function certBanner(host, link) {
+    if (!host || !window.MadarCerts) return;
+    MadarCerts.info().catch(function () { return null; }).then(function (info) {
+      var t = info && info.expires ? new Date(info.expires).getTime() : NaN;
+      if (!isFinite(t)) return;
+      var d = Math.ceil((t - Date.now()) / 864e5), exp = t <= Date.now();
+      if (!exp && d > 7) return;
+      var title = exp ? M.T('left.exp') : d <= 1 ? M.T('left.today') : d === 2 ? M.T('left.2') : M.T(d <= 10 ? 'left.n' : 'left.nn', { n: d });
+      var b = document.createElement('div'); b.className = 'cban lux' + (exp ? ' exp' : ''); b.setAttribute('role', 'status');
+      b.innerHTML = '<span class="tile">' + icon(exp ? 'shield' : 'clock') + '</span><span class="t"><b>' + esc(title) + '</b><small>' + esc(M.T(exp ? 'cb.subx' : 'cb.sub')) + '</small></span>' +
+        (link ? '<a class="btn sm" href="settings.html">' + esc(M.T('cb.go')) + '</a>' : '');
+      host.insertAdjacentElement('afterbegin', b);
+    });
+  }
+
+  Object.assign(M, { certBanner: certBanner, icon: icon, esc: esc, safeUrl: safeUrl, clean: clean, ico: ico, toast: toast, sheet: sheet, favs: favs, hist: hist, newerVersion: newerVersion, scroller: sc });
 })();

@@ -31,6 +31,8 @@
   function stat(k, v, ltr) { return v ? '<div><small>' + esc(T(k)) + '</small><b>' + (ltr ? '<bdi dir="ltr">' + esc(v) + '</bdi>' : esc(v)) + '</b></div>' : ''; }
   function irow(k, v, ltr) { return v ? '<div class="irow"><span>' + esc(T(k)) + '</span><b' + (ltr ? ' dir="ltr"' : '') + '>' + esc(v) + '</b></div>' : ''; }
   function ver(v) { return v && v !== '—' ? String(v).slice(0, 24) : ''; }
+  // the original unsigned .ipa straight from its source host (plain link: no signing, no proxy)
+  function ipaUrl(a) { var u = M.safeUrl(a.url || ''); return u && /^https:\/\//i.test(u) && !/^blob:/.test(u) ? u : ''; }
   function signHref(a) { return 'signing.html?app=' + encodeURIComponent(a.id); }
 
   function pick(a) {
@@ -128,6 +130,17 @@
     requestAnimationFrame(function () { var it = tr.children[i]; if (it) it.scrollIntoView({ inline: 'start', block: 'nearest' }); });
   }
 
+  /* similar apps from the library: same category first (newest first), then same developer; max 10 */
+  function similar(a) {
+    var L = M.libApps; if (!L || !L.length) return [];
+    var seen = {}, out = [], me = M.clean(a.name || '').toLowerCase(), dev = String(a.developer || '').toLowerCase();
+    seen[a.id] = 1;
+    function take(x) { var n = M.clean(x.name).toLowerCase(); if (seen[x.id] || seen['n:' + n] || n === me) return; seen[x.id] = seen['n:' + n] = 1; out.push(x); }
+    if (a.category) L.filter(function (x) { return x.category === a.category; }).sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); }).slice(0, 40).forEach(function (x) { if (out.length < 10) take(x); });
+    if (dev && out.length < 10) L.forEach(function (x) { if (out.length < 10 && String(x.developer || '').toLowerCase() === dev) take(x); });
+    return out.slice(0, 10);
+  }
+
   function render(a, d) {
     d = d || {};
     var desc = d.desc || a.desc || '', sub = d.sub || a.sub || '';
@@ -136,7 +149,8 @@
     var fav = M.favs.has(a.k), h = a.id && M.hist.byId()[a.id];
     var html = '<div class="ah">' + M.ico(a.icon, a.name) + '<div style="min-width:0"><h2 id="asName">' + esc(M.clean(a.name)) + '</h2>' +
       (a.developer || sub ? '<span class="dev">' + esc(a.developer || sub) + '</span>' : '') + '</div></div>' +
-      '<div class="ah-acts"><a class="btn primary" id="asSign" href="' + (a.lib && !a.alt ? esc(signHref(a)) : '#') + '">' + M.icon('down', 2.2) + esc(T('a.sign')) + '</a>' +
+      '<div class="ah-acts"><a class="btn primary" id="asSign" data-track="' + esc(a.id || '') + '" href="' + (a.lib && !a.alt ? esc(signHref(a)) : '#') + '">' + M.icon('down') + esc(T('a.sign')) + '</a>' +
+      (ipaUrl(a) ? '<a class="btn ipa" id="asIpa" data-track="' + esc(a.id || '') + '" href="' + esc(ipaUrl(a)) + '" download target="_blank" rel="noopener noreferrer" title="' + esc(T('a.ipaT')) + '">' + M.icon('box') + '<span dir="auto">' + esc(T('a.ipa')) + '</span></a>' : '') +
       '<button class="icon-btn' + (fav ? ' on' : '') + '" id="asFav" type="button" aria-label="' + esc(T(fav ? 'a.unfav' : 'a.fav')) + '" aria-pressed="' + fav + '">' + M.icon('heart', 2) + '</button>' +
       '<button class="icon-btn" id="asShare" type="button" aria-label="' + esc(T('a.share')) + '">' + M.icon('share', 2) + '</button></div>';
     var st = stat('a.version', ver(a.version), 1) + stat('a.size', a.size ? M.size(a.size) : '', 1) + stat('a.ios', a.minOS ? a.minOS + '+' : '', 1) + stat('a.date', a.date ? M.date(a.date, { month: 'short', day: 'numeric' }) : '');
@@ -152,6 +166,8 @@
     if (vers.length > 1) html += '<div class="blk"><h3>' + esc(T('a.history')) + '</h3><div class="ilist">' + vers.slice(0, 8).map(function (v) {
       return '<div class="vh"><div class="top"><bdi dir="ltr">' + esc(v.v || v.version) + '</bdi><small>' + esc(v.date ? M.date(v.date) : '') + '</small></div>' + (v.notes ? '<p>' + esc(v.notes) + '</p>' : '') + '</div>';
     }).join('') + '</div></div>';
+    var sim = similar(a);
+    if (sim.length) html += '<div class="blk"><h3>' + esc(T('a.similar')) + '</h3><div class="mini sim">' + sim.map(function (x, i) { return '<button class="mi" type="button" data-sim="' + i + '">' + M.ico(x.icon, x.name) + '<span>' + esc(M.clean(x.name)) + '</span></button>'; }).join('') + '</div></div>';
     var info = irow('a.dev', a.developer) + irow('a.cat', a.category ? T('c.' + a.category) : '') + irow('a.bundle', a.id, true) + irow('a.source', a.srcName || '') + irow('a.size', a.size ? M.size(a.size) : '');
     if (info) html += '<div class="blk"><h3>' + esc(T('a.info')) + '</h3><div class="ilist">' + info + '</div></div>';
     body.innerHTML = html;
@@ -160,6 +176,7 @@
     if (dEl && more) requestAnimationFrame(function () { if (dEl.scrollHeight > dEl.clientHeight + 2) more.hidden = false; });
     if (more) more.onclick = function () { dEl.classList.remove('clamp'); more.hidden = true; };
     fillGallery(a, own);
+    body.querySelectorAll('[data-sim]').forEach(function (b) { b.onclick = function () { var x = sim[+b.dataset.sim]; if (x) { open(x); body.scrollTop = 0; } }; });
     var trB = body.querySelector('#asTr');
     if (trB) trB.onclick = function () { translateDesc(trB, dEl, body.querySelector('#asTrErr'), desc, more); };
     body.querySelector('#asSign').onclick = function (e) {

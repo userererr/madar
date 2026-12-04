@@ -38,6 +38,7 @@
   }
   $('certDel').onclick = function () { MadarCerts.clear().then(function () { cert(); M.toast(T('s.done')); }); };
   cert();
+  M.certBanner(document.getElementById('banner'), false);
 
   /* install history + update badges */
   function hist() {
