@@ -106,7 +106,7 @@ lib_body = f'''    <section class="lt"><div><h1 data-i18n="lib.title">المكت
       <section class="sec">{sec_h('sec.cats', 'الأقسام', 'grid4')}<div class="cats" id="cats"></div></section>
       <section class="sec promos">
         <a class="promo lux tap" href="signing.html#free"><span class="g">{svg(I['gift'], '2')}</span><b data-i18n="guide.free">توقيع مجاني</b><small data-i18n="guide.free.sub">بحساب Apple العادي</small><span class="arr">{svg(I['chev'], '2.2')}</span></a>
-        <a class="promo lux tap" href="signing.html#mycert"><span class="g">{svg(I['key'], '2')}</span><b data-i18n="guide.cert">شهادتك</b><small data-i18n="guide.cert.sub">وقّع بشهادتك أنت</small><span class="arr">{svg(I['chev'], '2.2')}</span></a>
+        <a class="promo lux tap" href="signing.html#mycert"><span class="g">{svg(I['key'], '2')}</span><b data-i18n="guide.cert">شهادة المطوّر</b><small data-i18n="guide.cert.sub">وقّع بشهادتك أنت</small><span class="arr">{svg(I['chev'], '2.2')}</span></a>
       </section>
     </div>
     <section class="sec" id="secAll">
@@ -156,7 +156,7 @@ guides = f'''    <section class="guides sec" lang="ar" dir="rtl">
         <div class="links"><a class="btn sm" href="https://sidestore.io/" target="_blank" rel="noopener">sidestore.io</a><a class="btn sm" href="https://docs.sidestore.io/docs/installation/install" target="_blank" rel="noopener">دليل التركيب</a><a class="btn sm" href="https://docs.sidestore.io/docs/faq" target="_blank" rel="noopener">الأسئلة</a></div>
       </article>
       <article class="guide lux" id="mycert">
-        <div class="guide-h"><span class="g">{svg(I['key'], '2')}</span><div><h2>شهادتك</h2><p>وقّع أي تطبيق بشهادتك أنت</p></div></div>
+        <div class="guide-h"><span class="g">{svg(I['key'], '2')}</span><div><h2>شهادة المطوّر</h2><p>وقّع أي تطبيق بشهادتك أنت</p></div></div>
         <div class="facts"><span class="fact">{svg(I['up'], '2')}ترفعها مرة وحدة</span><span class="fact">{svg(I['lock'], '2')}تبقى بجوالك</span><span class="fact">{svg(I['clock'], '2')}عدّاد الأيام</span></div>
         <ol class="steps-g">
           <li><div><b>وش هي الشهادة؟</b><p>ملفين: <bdi dir="ltr">.p12</bdi> وهو الشهادة مع كلمة مرورها، و <bdi dir="ltr">.mobileprovision</bdi> وهو ملف يحدد أجهزتك.</p></div></li>

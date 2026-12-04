@@ -42,7 +42,7 @@
     'c.أدوات': ['أدوات', 'Utilities'], 'c.صحة ولياقة': ['صحة ولياقة', 'Health'], 'c.تعليم': ['تعليم', 'Education'],
     'c.سفر وملاحة': ['سفر وملاحة', 'Travel'], 'c.تسوق': ['تسوق', 'Shopping'], 'c.أخرى': ['أخرى', 'Other'],
     'guide.free': ['توقيع مجاني', 'Free signing'], 'guide.free.sub': ['بحساب Apple العادي', 'With a free Apple ID'],
-    'guide.cert': ['شهادتك', 'Your certificate'], 'guide.cert.sub': ['وقّع بشهادتك أنت', 'Sign with your own'],
+    'guide.cert': ['شهادة المطوّر', 'Developer certificate'], 'guide.cert.sub': ['وقّع بشهادتك أنت', 'Sign with your own'],
     /* app sheet */
     'a.sign': ['توقيع وتثبيت', 'Sign & Install'], 'a.about': ['عنه', 'About'], 'a.more': ['المزيد', 'More'],
     'a.shots': ['لقطات', 'Screenshots'], 'a.builds': ['نسخ أخرى', 'Other builds'], 'a.history': ['سجل الإصدارات', 'Version history'],
