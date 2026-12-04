@@ -92,13 +92,17 @@
     var d = $(dropId), sm = d.querySelector('small');
     d.classList.toggle('has', !!file);
     if (!sm.dataset.def) sm.dataset.def = sm.textContent;
-    sm.textContent = file ? file.name : sm.dataset.def;
+    sm.textContent = file ? file.name : sm.dataset.def; sm.style.color = '';
   }
   $('p12Input').addEventListener('change', function () { state.p12 = this.files[0] || null; setDrop('p12Drop', state.p12); refresh(); });
   $('provInput').addEventListener('change', async function () {
     var f = this.files[0] || null; state.prov = null; setDrop('provDrop', null);
     if (f) {
-      try { MadarCerts.describe(await readBuf(f)); state.prov = f; setDrop('provDrop', f); showErr(''); }
+      try {
+        var pi = MadarCerts.describe(await readBuf(f)); state.prov = f; setDrop('provDrop', f); showErr('');
+        var l = left(pi && pi.expires), sm = $('provDrop').querySelector('small');
+        if (l) { sm.textContent = l.t; sm.style.color = l.c; }
+      }
       catch (e) { showErr(MSG.profile); this.value = ''; }
     }
     refresh();
@@ -106,14 +110,22 @@
   dropify('p12Drop', 'p12Input'); dropify('provDrop', 'provInput');
 
   function fmtDate(iso) { try { return new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } }
+  /* days left on the certificate (from the profile's ExpirationDate) */
+  function left(iso) {
+    var t = iso ? new Date(iso).getTime() : NaN; if (!isFinite(t)) return null;
+    var d = Math.ceil((t - Date.now()) / 86400000);
+    if (t <= Date.now()) return { t: 'الشهادة منتهية', c: 'var(--bad)' };
+    var n = d <= 1 ? 'تنتهي اليوم' : d === 2 ? 'باقي يومين' : d <= 10 ? 'باقي ' + d + ' أيام' : 'باقي ' + d + ' يوم';
+    return { t: n, c: d <= 7 ? 'var(--peach)' : 'var(--ok)' };
+  }
   function showSaved(info) {
     state.saved = info;
     $('certSaved').hidden = !info; $('certForm').hidden = !!info;
     if (info) {
       $('certTeam').textContent = info.team || info.name || 'شهادة محفوظة';
-      var expired = info.expires && new Date(info.expires) < new Date();
-      $('certSub').textContent = (expired ? 'منتهية ' : 'محفوظة على جهازك · تنتهي ') + fmtDate(info.expires);
-      $('certSub').style.color = expired ? 'var(--bad)' : '';
+      var l = left(info.expires);
+      $('certSub').textContent = l ? l.t : 'محفوظة على جهازك';
+      $('certSub').style.color = l ? l.c : '';
     }
     refresh();
   }
