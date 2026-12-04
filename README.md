@@ -5,14 +5,17 @@ Signing runs entirely in the browser (zsign → WebAssembly); certificates never
 
 ## Deploy (Vercel Hobby)
 - Static site from `site/`, functions in `api/`.
-- Connect a **public** Vercel Blob store to the project (adds `BLOB_READ_WRITE_TOKEN`).
+- Connect a **public** Vercel Blob store to the project (adds `BLOB_READ_WRITE_TOKEN`). It now holds only the catalog JSON.
 - Env: `SIGN_LINK_SECRET` (≥32 chars), `CRON_SECRET` (≥16 chars). Optional settings in `.env.example`.
-- `/api/upload` mints a one-file Blob client token + an HMAC-signed install link;
-  the browser uploads the signed IPA directly to Blob.
-- `/api/manifest` serves the OTA manifest for valid, unexpired links only.
-- `/api/cleanup` (Vercel Cron, every 6 h) deletes temporary IPAs older than `FILE_TTL_HOURS` (12 h),
-  so no file lives longer than 24 h.
-- `/api/proxy` streams catalog IPAs from listed hosts only (not an open proxy); upstream 404/410 → `410 gone`.
+- **IPA bytes never pass through Vercel.** Downloads, temp storage and installs run on a Cloudflare Worker
+  (`cloudflare/worker.js`, free plan, no card): `https://madar-ipa.getd7app.workers.dev` (`files` in `site/js/config.js`).
+  - `/proxy?u=` streams catalog IPAs (Range aware, listed hosts / live catalog hosts / `s=` source only; not an open proxy).
+  - `/upload` reserves one temp file and returns 8 MiB part URLs + an HMAC-signed install link; the browser PUTs the parts.
+  - Files live in a SQLite Durable Object per file (5 GB free storage) and delete themselves with an alarm 12 h after upload.
+  - `/manifest` + `/f/<id>/<exp>/<sig>/app.ipa` serve the OTA manifest and the IPA (HTTPS, Range, Content-Length).
+  - Deploy: `CLOUDFLARE_API_TOKEN=... node cloudflare/deploy.mjs` (`--first` only once: creates the DO classes + `LINK_SECRET`).
+- `/api/proxy` and `/api/upload` are stubs answering `410 moved`. `/api/manifest` + `/api/cleanup` only serve/sweep
+  install links minted before the move (Blob); both can go once those have expired.
 - `/api/catalog-refresh` (Vercel Cron, daily 02:30 UTC) re-fetches `fastsign.dev/repo.json`, rebuilds the library,
   link-checks it with 1-byte Range requests (never full IPAs), drops dead entries (404/410, insecure redirects,
   or 3 failed daily checks) and publishes `catalog.json` + the proxy host list to Blob.
