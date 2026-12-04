@@ -196,3 +196,11 @@
   .drop.sm+.drop.sm:before,.pw-row:before{right:54px}
   .d-txt b{font-size:13px}
 }
+#recentBox{margin-top:14px}
+.recent{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin:0 -2px}
+.recent::-webkit-scrollbar{display:none}
+.rc{flex:0 0 66px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+.rc .ico{width:54px;height:54px;transition:transform .25s var(--ease)}
+.rc .ico.fb{font-size:19px}
+.rc:active .ico{transform:scale(.93)}
+.rc span{max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

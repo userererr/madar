@@ -45,12 +45,38 @@
     if (i.tagName === 'IMG' && i.dataset.l !== undefined) { var s = document.createElement('span'); s.className = i.className + ' fb'; s.textContent = i.dataset.l; i.replaceWith(s); }
   }, true);
 
+  /* ---------- recent library apps (this device only) ---------- */
+  var RK = 'madar.recent';
+  function recentList() { try { var l = JSON.parse(localStorage.getItem(RK) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function saveRecent(l) { try { localStorage.setItem(RK, JSON.stringify(l.slice(0, 8))); } catch (e) {} }
+  function addRecent(a) {
+    if (!a || a.id == null) return;
+    var l = recentList().filter(function (x) { return String(x.id) !== String(a.id); });
+    l.unshift({ id: String(a.id), name: String(a.name || '').slice(0, 60), icon: safeUrl(a.icon || '') });
+    saveRecent(l);
+  }
+  function renderRecent() {
+    var l = state.ipa || state.app ? [] : recentList(), box = $('recent');
+    $('recentBox').hidden = !l.length; box.textContent = '';
+    l.forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'rc'; b.dataset.id = x.id;
+      b.innerHTML = iconHTML(x.icon, String(x.name || '?').slice(0, 1)) + '<span>' + esc(x.name) + '</span>';
+      box.appendChild(b);
+    });
+  }
+  $('recent').addEventListener('click', async function (e) {
+    var b = e.target.closest('.rc'); if (!b) return;
+    var a = await loadCatalogApp(b.dataset.id);
+    if (a && safeUrl(a.url)) { state.ipa = null; setIcon(null); state.app = a; showErr(''); showSource(); }
+    else { saveRecent(recentList().filter(function (x) { return x.id !== b.dataset.id; })); renderRecent(); }
+  });
+
   function setIcon(u) { if (state.icon && state.icon !== u) URL.revokeObjectURL(state.icon); state.icon = u; }
 
   /* ---------- source: catalog app or own file ---------- */
   function showSource() {
     var has = !!(state.ipa || state.app);
-    $('ipaDrop').hidden = has; $('ipaChosen').hidden = !has;
+    $('ipaDrop').hidden = has; $('ipaChosen').hidden = !has; renderRecent();
     if (state.app) {
       var a = state.app, letter = String(a.name || '?').trim().slice(0, 1).toUpperCase();
       $('ipaIcon').innerHTML = iconHTML(a.icon, letter);
@@ -268,6 +294,7 @@
     });
   }
   async function finish(blob, meta) {
+    if (state.app) addRecent(state.app);
     if (state.url) URL.revokeObjectURL(state.url);
     state.url = URL.createObjectURL(blob);
     var fname = (meta.name || 'app').replace(/[^\w\u0600-\u06FF.-]+/g, '_').slice(0, 60) + '-signed.ipa';
@@ -323,6 +350,6 @@
       var a = await loadCatalogApp(id);
       if (a && safeUrl(a.url)) { state.app = a; showSource(); }
     }
-    refresh();
+    renderRecent(); refresh();
   })();
 })();
