@@ -1,75 +1,41 @@
-/* Madar signer page controller. */
+/* Madar signer page controller: pick an IPA (library, a source, or your own file), add a
+   certificate (kept only on this device), sign in a Web Worker, upload for OTA install.
+   Progress: icon with a ring that follows its shape, percent, speed, steps that check off. */
 (function () {
   'use strict';
+  var M = window.Madar, T = M.T, esc = M.esc;
   var CFG = window.MADAR_CONFIG || { api: '/api', maxIpaMB: 2048 };
   var FILES = (CFG.files || CFG.api).replace(/\/+$/, '');
   var $ = function (id) { return document.getElementById(id); };
-  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var LTR = function (x) { return '\u2066' + x + '\u2069'; };
-  var mb = function (n) {
-    n = Number(n) || 0;
-    var t = n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB'
-      : n >= 1048576 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'
-      : Math.max(1, Math.round(n / 1024)) + ' KB';
-    return LTR(t);
-  };
-  var safeUrl = function (v) { try { var u = new URL(v); return u.protocol === 'https:' ? u.href : ''; } catch (e) { return ''; } };
+  var mb = function (n) { return LTR(M.size(n)); };
+  var safeUrl = M.safeUrl;
+  var msg = function (c) { var k = 'e.' + c, s = T(k); return s === k ? T('e.sign') : s; };
 
-  var MSG = {
-    cert: 'الشهادة أو كلمة المرور غير صحيحة',
-    issuer: 'جهة إصدار الشهادة غير مدعومة',
-    notipa: 'الملف ليس IPA صالحًا',
-    zip: 'تعذّر فتح ملف IPA',
-    bundle: 'بنية التطبيق غير صالحة',
-    sign: 'تعذّر التوقيع',
-    cors: 'تعذّر تنزيل الملف',
-    fetch: 'التنزيل مو متاح حالياً',
-    gone: 'الملف مو متوفر حالياً',
-    net: 'تحقق من الاتصال',
-    rate: 'محاولات كثيرة، حاول بعد قليل',
-    toobig: 'الملف أكبر من الحد',
-    memory: 'الذاكرة لا تكفي لهذا الملف على هذا الجهاز',
-    upload: 'تعذّر رفع الملف للتثبيت',
-    profile: 'ملف mobileprovision غير صالح',
-    input: 'تحقق من الخيارات المتقدمة'
-  };
+  var state = { ipa: null, app: null, p12: null, prov: null, ent: null, saved: null, worker: null, url: null, icon: null, install: '' };
 
-  var state = { ipa: null, app: null, p12: null, prov: null, ent: null, saved: null, worker: null, url: null, icon: null };
-
-  /* ---------- icon ---------- */
-  function iconHTML(src, letter) {
-    var u = /^blob:/.test(src || '') ? src : safeUrl(src || '');
-    return u ? '<img class="ico" src="' + esc(u) + '" alt="" data-l="' + esc(letter) + '">' : '<span class="ico fb">' + esc(letter) + '</span>';
-  }
-  document.addEventListener('error', function (e) {
-    var i = e.target;
-    if (i.tagName === 'IMG' && i.dataset.l !== undefined) { var s = document.createElement('span'); s.className = i.className + ' fb'; s.textContent = i.dataset.l; i.replaceWith(s); }
-  }, true);
-
-  /* ---------- recent library apps (this device only) ---------- */
+  /* ---------- recent library / source apps (this device only) ---------- */
   var RK = 'madar.recent';
-  function recentList() { try { var l = JSON.parse(localStorage.getItem(RK) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
-  function saveRecent(l) { try { localStorage.setItem(RK, JSON.stringify(l.slice(0, 8))); } catch (e) {} }
+  function recentList() { var l = M.json(RK, []); return Array.isArray(l) ? l : []; }
+  function saveRecent(l) { M.setJson(RK, l.slice(0, 8)); }
   function addRecent(a) {
-    if (!a || a.id == null) return;
-    var l = recentList().filter(function (x) { return String(x.id) !== String(a.id); });
-    l.unshift({ id: String(a.id), name: String(a.name || '').slice(0, 60), icon: safeUrl(a.icon || '') });
+    if (!a || !(a.id || a.url)) return;
+    var key = a.lib ? String(a.id) : 'u:' + a.url;
+    var l = recentList().filter(function (x) { return (x.key || x.id) !== key; });
+    l.unshift({ key: key, id: String(a.id || ''), name: String(a.name || '').slice(0, 60), icon: safeUrl(a.icon || ''), lib: !!a.lib, url: a.lib ? '' : a.url, src: a.src || '', size: a.size || 0, version: a.version || '' });
     saveRecent(l);
   }
   function renderRecent() {
     var l = state.ipa || state.app ? [] : recentList(), box = $('recent');
-    $('recentBox').hidden = !l.length; box.textContent = '';
-    l.forEach(function (x) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'rc'; b.dataset.id = x.id;
-      b.innerHTML = iconHTML(x.icon, String(x.name || '?').slice(0, 1)) + '<span>' + esc(x.name) + '</span>';
-      box.appendChild(b);
-    });
+    $('recentBox').hidden = !l.length;
+    box.innerHTML = l.map(function (x, i) { return '<button class="mi" type="button" data-i="' + i + '">' + M.ico(x.icon, x.name) + '<span>' + esc(M.clean(x.name)) + '</span></button>'; }).join('');
   }
   $('recent').addEventListener('click', async function (e) {
-    var b = e.target.closest('.rc'); if (!b) return;
-    var a = await loadCatalogApp(b.dataset.id);
+    var b = e.target.closest('[data-i]'); if (!b) return;
+    var x = recentList()[Number(b.dataset.i)]; if (!x) return;
+    var a = x.lib === false && x.url ? { id: x.id, name: x.name, icon: x.icon, url: x.url, size: x.size, version: x.version, src: x.src, lib: false } : await loadCatalogApp(x.id);
     if (a && safeUrl(a.url)) { state.ipa = null; setIcon(null); state.app = a; showErr(''); showSource(); }
-    else { saveRecent(recentList().filter(function (x) { return x.id !== b.dataset.id; })); renderRecent(); }
+    else { saveRecent(recentList().filter(function (y) { return y !== x && (y.key || y.id) !== (x.key || x.id); })); renderRecent(); }
   });
 
   function setIcon(u) { if (state.icon && state.icon !== u) URL.revokeObjectURL(state.icon); state.icon = u; }
@@ -79,12 +45,12 @@
     var has = !!(state.ipa || state.app);
     $('ipaDrop').hidden = has; $('ipaChosen').hidden = !has; renderRecent();
     if (state.app) {
-      var a = state.app, letter = String(a.name || '?').trim().slice(0, 1).toUpperCase();
-      $('ipaIcon').innerHTML = iconHTML(a.icon, letter);
-      $('ipaName').textContent = a.name;
-      $('ipaSub').textContent = 'من المكتبة' + (a.version && a.version !== '—' ? ' · ' + LTR(a.version) : '') + (a.size ? ' · ' + mb(a.size) : '');
+      var a = state.app;
+      $('ipaIcon').innerHTML = M.ico(a.icon, a.name);
+      $('ipaName').textContent = M.clean(a.name);
+      $('ipaSub').textContent = (a.lib ? T('sg.fromLib') : (a.srcName || T('sg.fromSrc'))) + (a.version && a.version !== '—' ? ' · ' + LTR(a.version) : '') + (a.size ? ' · ' + mb(a.size) : '');
     } else if (state.ipa) {
-      $('ipaIcon').innerHTML = state.icon ? iconHTML(state.icon, 'IPA') : '<span class="ico fb">IPA</span>';
+      $('ipaIcon').innerHTML = state.icon ? M.ico(state.icon, 'IPA') : '<span class="ico fb">IPA</span>';
       $('ipaName').textContent = state.ipa.name;
       $('ipaSub').textContent = mb(state.ipa.size);
     }
@@ -92,10 +58,9 @@
   }
   $('ipaInput').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
-    if (!/\.ipa$/i.test(f.name)) { showErr(MSG.notipa); this.value = ''; return; }
-    if (f.size > CFG.maxIpaMB * 1048576) { showErr(MSG.toobig); this.value = ''; return; }
-    state.ipa = f; state.app = null; showErr(''); showSource();
-    setIcon(null);
+    if (!/\.ipa$/i.test(f.name)) { showErr(msg('notipa')); this.value = ''; return; }
+    if (f.size > CFG.maxIpaMB * 1048576) { showErr(msg('toobig')); this.value = ''; return; }
+    state.ipa = f; state.app = null; showErr(''); setIcon(null); showSource();
     if (window.MadarIpaIcon && window.fflate) MadarIpaIcon.extract(f).then(function (u) { if (state.ipa === f) { setIcon(u); showSource(); } else if (u) URL.revokeObjectURL(u); });
     if (history.replaceState && location.search) history.replaceState(null, '', location.pathname);
   });
@@ -108,7 +73,7 @@
   function loadCatalogApp(id) {
     return window.MadarCatalog.load().then(function (cat) {
       var apps = (cat && cat.apps) || [];
-      for (var i = 0; i < apps.length; i++) if (String(apps[i].id) === String(id)) return apps[i];
+      for (var i = 0; i < apps.length; i++) if (String(apps[i].id) === String(id)) { var a = apps[i]; return { id: a.id, name: a.name, icon: a.icon, url: a.url, size: a.size, version: a.version, lib: true }; }
       return null;
     }, function () { return null; });
   }
@@ -129,42 +94,91 @@
         var pi = MadarCerts.describe(await readBuf(f)); state.prov = f; setDrop('provDrop', f); showErr('');
         var l = left(pi && pi.expires), sm = $('provDrop').querySelector('small');
         if (l) { sm.textContent = l.t; sm.style.color = l.c; }
-      }
-      catch (e) { showErr(MSG.profile); this.value = ''; }
+      } catch (e) { showErr(msg('profile')); this.value = ''; }
     }
     refresh();
   });
   dropify('p12Drop', 'p12Input'); dropify('provDrop', 'provInput');
 
-  function fmtDate(iso) { try { return new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } }
   /* days left on the certificate (from the profile's ExpirationDate) */
   function left(iso) {
     var t = iso ? new Date(iso).getTime() : NaN; if (!isFinite(t)) return null;
     var d = Math.ceil((t - Date.now()) / 86400000);
-    if (t <= Date.now()) return { t: 'الشهادة منتهية', c: 'var(--bad)' };
-    var n = d <= 1 ? 'تنتهي اليوم' : d === 2 ? 'باقي يومين' : d <= 10 ? 'باقي ' + d + ' أيام' : 'باقي ' + d + ' يوم';
-    return { t: n, c: d <= 7 ? 'var(--peach)' : 'var(--ok)' };
+    if (t <= Date.now()) return { t: T('left.exp'), c: 'var(--bad)' };
+    var n = d <= 1 ? T('left.today') : d === 2 ? T('left.2') : T(d <= 10 ? 'left.n' : 'left.nn', { n: d });
+    return { t: n, c: d <= 7 ? 'var(--warn)' : 'var(--ok)' };
   }
   function showSaved(info) {
     state.saved = info;
     $('certSaved').hidden = !info; $('certForm').hidden = !!info;
     if (info) {
-      $('certTeam').textContent = info.team || info.name || 'شهادة محفوظة';
+      $('certTeam').textContent = info.team || info.name || T('sg.saved');
       var l = left(info.expires);
-      $('certSub').textContent = l ? l.t : 'محفوظة على جهازك';
+      $('certSub').textContent = l ? l.t : T('sg.onDevice');
       $('certSub').style.color = l ? l.c : '';
     }
     refresh();
   }
-  $('certRemove').addEventListener('click', async function () {
-    await MadarCerts.clear(); showSaved(null);
-  });
+  $('certRemove').addEventListener('click', async function () { await MadarCerts.clear(); showSaved(null); });
+
+  /* ---------- defaults from settings ---------- */
+  $('tClone').checked = M.get('madar.defClone', '0') === '1';
+  $('tRand').checked = M.get('madar.defRand', '0') === '1';
+  $('saveCert').checked = M.get('madar.defSave', '1') === '1';
 
   /* ---------- advanced ---------- */
   $('oEnt').addEventListener('change', function () {
     state.ent = this.files[0] || null;
-    $('oEntName').textContent = state.ent ? state.ent.name : 'اختر ملف plist';
+    $('oEntName').textContent = state.ent ? state.ent.name : T('sg.ent');
   });
+  /* ---------- new icon: square-cropped and resized on the device to the iOS icon sizes ---------- */
+  var ICONS = [['MadarIcon60x60@2x.png', 120], ['MadarIcon60x60@3x.png', 180], ['MadarIcon76x76@2x~ipad.png', 152], ['MadarIcon83.5x83.5@2x~ipad.png', 167]];
+  state.iconFiles = null;
+  function iconPreview(url) {
+    var pv = $('oIconPrev'); pv.hidden = !url; $('oIconClr').hidden = !url;
+    pv.innerHTML = url ? '<img src="' + esc(url) + '" alt="">' : '';
+  }
+  async function makeIcons(file) {
+    var bmp = await createImageBitmap(file);
+    var side = Math.min(bmp.width, bmp.height); if (side < 60) throw code('icon');
+    var sx = (bmp.width - side) / 2, sy = (bmp.height - side) / 2, files = {}, prev = '';
+    for (var i = 0; i < ICONS.length; i++) {
+      var n = ICONS[i][1], c = document.createElement('canvas'); c.width = c.height = n;
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);   // iOS icons have no transparency
+      g.imageSmoothingQuality = 'high'; g.drawImage(bmp, sx, sy, side, side, 0, 0, n, n);
+      var b = await new Promise(function (r) { c.toBlob(r, 'image/png'); });
+      if (!b) throw code('icon');
+      files[ICONS[i][0]] = await b.arrayBuffer();
+      if (n === 120) prev = URL.createObjectURL(b);
+    }
+    if (bmp.close) bmp.close();
+    return { files: files, preview: prev };
+  }
+  $('oIcon').addEventListener('change', async function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { showErr(T('e.icon')); this.value = ''; return; }
+    try { var r = await makeIcons(f); state.iconFiles = r.files; iconPreview(r.preview); showErr(''); }
+    catch (e) { state.iconFiles = null; iconPreview(''); showErr(T('e.icon')); }
+    this.value = '';
+  });
+  $('oIconClr').addEventListener('click', function () { state.iconFiles = null; iconPreview(''); });
+
+  /* ---------- quick file check card (from the signer worker, before signing) ---------- */
+  function checkHtml(r) {
+    var items = [];
+    if (r.encrypted) items.push(['w', T('ck.enc')]);
+    if (r.mismatch) items.push(['w', T('ck.mis', { n: r.mismatch })]);
+    if (r.ents.length) items.push(['w', T('ck.ent') + ' <code>' + r.ents.slice(0, 3).map(esc).join(', ') + '</code>']);
+    if (r.tweaks.length) items.push(['', T('ck.tweak') + ' <code>' + r.tweaks.slice(0, 5).map(esc).join(', ') + '</code>']);
+    if (!items.length) items.push(['', T('ck.clean')]);
+    return '<div class="ck-h"><span class="ck-id"><b>' + esc(r.name || '—') + '</b><small>' + esc(r.bundleId) + (r.version ? ' · ' + esc(r.version) : '') + '</small></span><span class="ck-b">' + esc(T(r.level === 'ok' ? 'ck.ok' : 'ck.warn')) + '</span></div>' +
+      '<ul>' + items.map(function (x) { return '<li class="' + x[0] + '">' + x[1] + '</li>'; }).join('') + '</ul><p class="ck-n">' + esc(T('ck.note')) + '</p>';
+  }
+  function showCheck(r) {
+    state.check = r;
+    ['ckBusy', 'ckDone'].forEach(function (id) { var el = $(id); if (!r) { el.hidden = true; el.innerHTML = ''; return; } el.className = 'ckc ' + r.level; el.innerHTML = checkHtml(r); el.hidden = false; });
+  }
+
   async function readOptions() {
     var o = {}, v;
     v = $('oBundle').value.trim(); if (v) { if (!/^[A-Za-z0-9.-]{1,155}$/.test(v)) throw code('input'); o.bundleId = v; }
@@ -174,7 +188,8 @@
     if (state.ent) o.entitlements = await readBuf(state.ent);
     o.removeExtensions = $('tExt').checked; o.removeWatch = $('tWatch').checked;
     o.removeSupportedDevices = $('tDevices').checked; o.fileSharing = $('tFiles').checked; o.sha256Only = $('tSha').checked;
-    o.clone = $('tClone').checked;
+    o.clone = $('tClone').checked; o.randomBundle = $('tRand').checked;
+    if (state.iconFiles) o.icon = { files: state.iconFiles };
     return o;
   }
   function code(c) { var e = new Error(c); e.code = c; return e; }
@@ -183,32 +198,53 @@
   function hasCert() { return !!state.saved || !!(state.p12 && state.prov); }
   function refresh() {
     var b = $('signBtn');
-    if (!state.ipa && !state.app) { b.disabled = true; b.textContent = 'اختر ملف IPA أولًا'; }
-    else if (!hasCert()) { b.disabled = true; b.textContent = 'أضف الشهادة'; }
-    else { b.disabled = false; b.textContent = 'توقيع وتثبيت'; }
+    if (!state.ipa && !state.app) { b.disabled = true; b.textContent = T('sg.needIpa'); }
+    else if (!hasCert()) { b.disabled = true; b.textContent = T('sg.needCert'); }
+    else { b.disabled = false; b.textContent = T('sg.go'); }
   }
   function showErr(t) { $('formErr').hidden = !t; $('formErr').textContent = t || ''; }
-  function view(name) { ['form', 'busy', 'done'].forEach(function (v) { $(v).hidden = v !== name; }); }
+  function view(name) {
+    ['form', 'busy', 'done'].forEach(function (v) { $(v).hidden = v !== name; });
+    var card = $('card'), sc = M.scroller;
+    if (name !== 'form' && sc) { var top = card.getBoundingClientRect().top; if (top < 40 || top > innerHeight * .5) card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  }
 
   /* ---------- progress ---------- */
   var ORDER = ['download', 'read', 'sign', 'pack', 'upload'];
   var WEIGHT = { download: 30, read: 15, sign: 20, pack: 15, upload: 20 };
-  var LABEL = { download: 'جارٍ التنزيل…', read: 'جارٍ القراءة…', sign: 'جارٍ التوقيع…', pack: 'جارٍ التجهيز…', upload: 'جارٍ الرفع للتثبيت…' };
-  var skip = {};
-  function progress(phase, frac, extra) {
-    var total = 0, sum = 0;
-    ORDER.forEach(function (p) {
-      if (skip[p]) return; total += WEIGHT[p];
-      var i = ORDER.indexOf(p), cur = ORDER.indexOf(phase);
+  var skip = {}, failed = {}, speed = { t: 0, b: 0, v: 0, phase: '' };
+  function rate(phase, bytes) {
+    var now = performance.now();
+    if (speed.phase !== phase || bytes < speed.b) { speed = { t: now, b: bytes, v: 0, phase: phase }; return 0; }
+    var dt = (now - speed.t) / 1000;
+    if (dt >= 0.5) { var inst = (bytes - speed.b) / dt; speed.v = speed.v ? speed.v * 0.6 + inst * 0.4 : inst; speed.t = now; speed.b = bytes; }
+    return speed.v;
+  }
+  function progress(phase, frac, bytes, total) {
+    var tot = 0, sum = 0, cur = ORDER.indexOf(phase);
+    ORDER.forEach(function (p, i) {
+      if (skip[p]) return; tot += WEIGHT[p];
       if (i < cur) sum += WEIGHT[p]; else if (i === cur) sum += WEIGHT[p] * Math.max(0, Math.min(1, frac || 0));
     });
-    var pct = Math.round(sum / total * 100);
-    $('bPct').textContent = pct + '%'; $('bBar').style.width = pct + '%';
-    $('bPhase').textContent = LABEL[phase] + (extra ? ' ' + extra : '');
-    Array.prototype.forEach.call($('steps').children, function (s) {
-      var i = ORDER.indexOf(s.dataset.s), cur = ORDER.indexOf(phase);
-      s.className = skip[s.dataset.s] ? 'skip' : i < cur ? 'ok' : i === cur ? 'on' : '';
+    var pct = Math.min(100, Math.round(sum / tot * 100));
+    $('bPct').textContent = pct;
+    $('pgRing').style.strokeDashoffset = String(100 - pct);
+    $('bPhase').textContent = T('ph.' + phase);
+    var sp = '';
+    if (bytes && (phase === 'download' || phase === 'upload')) {
+      var v = rate(phase, bytes);
+      sp = M.size(bytes) + (total ? ' / ' + M.size(total) : '') + (v > 0 ? ' · ' + M.size(v) + '/s' : '');
+    }
+    $('bSpeed').textContent = sp;
+    Array.prototype.forEach.call($('steps').children, function (li) {
+      var s = li.dataset.s, i = ORDER.indexOf(s);
+      li.hidden = !!skip[s];
+      li.className = failed[s] ? 'fail' : i < cur ? 'ok' : i === cur ? (frac >= 1 && s !== 'upload' ? 'ok' : 'on') : '';
     });
+  }
+  function allDone() {
+    Array.prototype.forEach.call($('steps').children, function (li) { if (!failed[li.dataset.s]) li.className = 'ok'; });
+    $('bPct').textContent = 100; $('pgRing').style.strokeDashoffset = '0'; $('bPhase').textContent = T('ph.ready'); $('bSpeed').textContent = '';
   }
 
   /* ---------- sign ---------- */
@@ -221,36 +257,33 @@
   /* per-host memory of whether a direct (CORS) download works, so a host without CORS
      goes straight to the proxy next time. Re-checked after a week. */
   var CORS_KEY = 'madar.cors', CORS_TTL = 7 * 864e5;
-  function corsMap() { try { return JSON.parse(localStorage.getItem(CORS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function corsMap() { return M.json(CORS_KEY, {}) || {}; }
   function corsGet(url) {
     try { var h = new URL(url).hostname, v = corsMap()[h]; return v && Date.now() - v.t < CORS_TTL ? !!v.ok : undefined; } catch (e) { return undefined; }
   }
   function corsSet(host, ok) {
     if (!host) return;
-    try {
-      var m = corsMap(), keys = Object.keys(m);
-      if (keys.length > 200) keys.slice(0, keys.length - 200).forEach(function (k) { delete m[k]; });
-      m[host] = { ok: !!ok, t: Date.now() };
-      localStorage.setItem(CORS_KEY, JSON.stringify(m));
-    } catch (e) {}
+    var m = corsMap(), keys = Object.keys(m);
+    if (keys.length > 200) keys.slice(0, keys.length - 200).forEach(function (k) { delete m[k]; });
+    m[host] = { ok: !!ok, t: Date.now() };
+    M.setJson(CORS_KEY, m);
   }
-
   function stopWorker() { if (state.worker) { state.worker.terminate(); state.worker = null; } }
 
   async function start() {
     showErr('');
     var opts, cert;
-    try { opts = await readOptions(); } catch (e) { showErr(MSG.input); return; }
+    try { opts = await readOptions(); } catch (e) { showErr(msg('input')); return; }
     try {
       if (state.saved) cert = await MadarCerts.load();
       else cert = { p12: await readBuf(state.p12), prov: await readBuf(state.prov), password: $('pw').value };
       if (!cert) throw code('cert');
-    } catch (e) { showErr(MSG.cert); return; }
+    } catch (e) { showErr(msg('cert')); return; }
 
-    skip = { download: !!state.ipa, upload: false };
+    skip = { download: !!state.ipa }; failed = {}; speed = { t: 0, b: 0, v: 0, phase: '' };
     var a = state.app;
-    $('bApp').innerHTML = a ? iconHTML(a.icon, String(a.name).slice(0, 1)) : (state.icon ? iconHTML(state.icon, 'IPA') : '<span class="ico fb">IPA</span>');
-    $('bName').textContent = a ? a.name : state.ipa.name;
+    $('bApp').innerHTML = a ? M.ico(a.icon, a.name) : (state.icon ? M.ico(state.icon, 'IPA') : '<span class="ico fb">IPA</span>');
+    $('bName').textContent = a ? M.clean(a.name) : state.ipa.name;
     view('busy'); progress(skip.download ? 'read' : 'download', 0);
 
     var w = new Worker('js/signer-worker.js');
@@ -259,21 +292,23 @@
     w.onmessage = async function (ev) {
       var m = ev.data;
       if (m.type === 'cors') { corsSet(m.host, m.ok); return; }
-      if (m.type === 'progress') {
-        progress(m.phase, m.frac, m.phase === 'download' && m.bytes ? LTR('(' + mb(m.bytes) + (m.total ? ' / ' + mb(m.total) : '') + ')') : '');
-      } else if (m.type === 'error') {
-        stopWorker(); view('form'); showErr(MSG[m.code] || MSG.sign);
-      } else if (m.type === 'done') {
+      if (m.type === 'check') { showCheck(m.r); return; }
+      if (m.type === 'progress') progress(m.phase, m.frac, m.bytes, m.total);
+      else if (m.type === 'error') { stopWorker(); if (renewFail(msg(m.code))) return; view('form'); showErr(msg(m.code)); }
+      else if (m.type === 'done') {
         stopWorker();
         if (firstSave) { try { showSaved(await MadarCerts.save(cert)); } catch (e) {} }
         cert = null;
         await finish(m.blob, m.meta);
       }
     };
-    w.onerror = function () { stopWorker(); view('form'); showErr(MSG.memory); };
-    var msg = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: FILES + '/proxy' };
-    if (state.ipa) msg.file = state.ipa; else { msg.url = a.url; msg.size = a.size || 0; msg.direct = corsGet(a.url); }
-    w.postMessage(msg);
+    w.onerror = function () { stopWorker(); if (renewFail(msg('memory'))) return; view('form'); showErr(msg('memory')); };
+    try { state.certInfo = state.saved || MadarCerts.describe(cert.prov); } catch (e) { state.certInfo = null; }
+    showCheck(null);
+    var job = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: FILES + '/proxy', expect: a && a.id ? { id: a.id, name: M.clean(a.name) } : null };
+    if (state.ipa) job.file = state.ipa;
+    else { job.url = a.url; job.size = a.size || 0; job.direct = corsGet(a.url); if (!a.lib && a.src) job.src = a.src; }
+    w.postMessage(job);
   }
 
   /* ---------- upload + install ---------- */
@@ -284,7 +319,7 @@
     var ios = /iP(hone|od|ad)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     return ios && /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|GSA\/|DuckDuckGo|Brave|FBAN|FBAV|Instagram|Line\/|Snapchat|Twitter|MicroMessenger|TikTok|musical_ly/i.test(ua);
   }
-  // Upload goes straight from the browser to Madar's file worker (Cloudflare) in fixed-size
+  // The signed IPA goes straight from the browser to Madar's file worker (Cloudflare) in fixed-size
   // parts, using the one-file upload token minted by /upload (exact size, expires with the link).
   function putPart(url, body, onProgress) {
     return new Promise(function (resolve, reject) {
@@ -301,10 +336,7 @@
     var up = u && u.upload;
     if (!up || !up.base || !up.partSize) throw code('upload');
     var total = blob.size, n = up.parts, done = new Array(n).fill(0), next = 0;
-    function report() {
-      var got = 0; for (var i = 0; i < n; i++) got += done[i];
-      progress('upload', got / total, LTR('(' + mb(got) + ' / ' + mb(total) + ')'));
-    }
+    function report() { var got = 0; for (var i = 0; i < n; i++) got += done[i]; progress('upload', got / total, got, total); }
     async function lane() {
       while (next < n) {
         var i = next++, a = i * up.partSize, part = blob.slice(a, Math.min(total, a + up.partSize));
@@ -321,21 +353,24 @@
     if (!r.ok) throw code('upload');
   }
   async function finish(blob, meta) {
-    if (state.app) addRecent(state.app);
+    var a = state.app;
+    if (a) addRecent(a);
+    var ci = state.certInfo || {};
+    M.hist.add({ id: a && a.lib ? String(a.id) : '', name: (a && a.name) || meta.name, icon: a ? safeUrl(a.icon || '') : '', version: (a && a.lib && a.version) || meta.version, bundle: meta.bundleId, at: Date.now(),
+      exp: ci.expires || '', cert: ci.expires ? (ci.teamId || ci.team || '') + '|' + ci.expires : '', lib: !!(a && a.lib), url: a && !a.lib && safeUrl(a.url) ? a.url : '', src: (a && a.src) || '', srcName: (a && a.srcName) || '' });
     if (state.url) URL.revokeObjectURL(state.url);
     state.url = URL.createObjectURL(blob);
     var fname = (meta.name || 'app').replace(/[^\w\u0600-\u06FF.-]+/g, '_').slice(0, 60) + '-signed.ipa';
     $('dlBtn').href = state.url; $('dlBtn').setAttribute('download', fname);
-    var a = state.app;
-    $('dApp').innerHTML = a ? iconHTML(a.icon, String(meta.name).slice(0, 1)) : (state.icon ? iconHTML(state.icon, String(meta.name).slice(0, 1)) : '<span class="ico fb">' + esc(String(meta.name).slice(0, 1)) + '</span>');
+    $('dApp').innerHTML = a ? M.ico(a.icon, meta.name) : (state.icon ? M.ico(state.icon, meta.name) : '<span class="ico fb">' + esc(String(meta.name).slice(0, 1)) + '</span>');
     $('dName').textContent = meta.name;
     var sub = $('dSub'); sub.textContent = '';
-    [['bid', meta.bundleId], ['', meta.version], ['', mb(blob.size).replace(/[\u2066\u2069]/g, '')]].forEach(function (p, i) {
-      if (i) { var d = document.createElement('span'); d.className = 'sep'; d.textContent = '·'; sub.appendChild(d); }
+    [['bid', meta.bundleId], ['', meta.version], ['', M.size(blob.size)]].forEach(function (p, i) {
+      if (!p[1]) return;
+      if (sub.childNodes.length) { var dd = document.createElement('span'); dd.className = 'sep'; dd.textContent = '·'; sub.appendChild(dd); }
       var e = document.createElement('bdi'); e.dir = 'ltr'; if (p[0]) e.className = p[0]; e.textContent = p[1]; sub.appendChild(e);
     });
-    var install = $('installBtn');
-    install.hidden = true;
+    var install = $('installBtn'); install.hidden = true; $('qrBtn').hidden = true; state.install = '';
 
     progress('upload', 0);
     try {
@@ -349,12 +384,59 @@
       var u = await r.json();
       await uploadBlob(u, blob);
       install.href = u.installUrl; install.hidden = false;
+      state.install = u.manifestUrl || ''; $('qrBtn').hidden = !state.install;
       $('dNote').textContent = '';
+      allDone();
     } catch (e) {
-      $('dNote').textContent = e.code === 'off' ? 'التثبيت المباشر غير مفعّل بعد · نزّل الملف' : (MSG[e.code] || MSG.upload) + ' · نزّل الملف بدلًا من ذلك';
+      failed.upload = true; progress('upload', 0);
+      $('dNote').textContent = e.code === 'off' ? T('e.off') : msg(e.code || 'upload') + ' · ' + T('e.dlInstead');
     }
+    await new Promise(function (r) { setTimeout(r, 450); });   // let the last step tick in
+    renewDone(true, '');
     view('done');
   }
+
+  /* ---------- renew queue (from «مكتبتي»): re-sign each app with the current certificate, same bundle id ---------- */
+  var RQ = 'madar.renew';
+  function rq() { try { return JSON.parse(sessionStorage.getItem(RQ) || 'null'); } catch (e) { return null; } }
+  function rqSave(q) { try { if (q) sessionStorage.setItem(RQ, JSON.stringify(q)); else sessionStorage.removeItem(RQ); } catch (e) {} }
+  function rqLabel(q) { return T('my.of', { i: q.i + 1, n: q.q.length }); }
+  async function renewRun() {
+    var q = rq(); if (!q || q.i >= q.q.length) { rqSave(null); $('bQueue').hidden = true; return false; }
+    var it = q.q[q.i], a = null;
+    if (it.lib && it.id) a = await loadCatalogApp(it.id);
+    else if (safeUrl(it.url)) a = { id: it.id, name: it.name, icon: it.icon, url: it.url, src: it.src, srcName: it.srcName, lib: false };
+    $('bQueue').textContent = rqLabel(q); $('bQueue').hidden = false;
+    if (!a || !safeUrl(a.url)) { renewSkip(T('e.gone')); return true; }
+    state.ipa = null; state.app = a; showSource();
+    $('oBundle').value = it.bundle || '';            // same bundle id, so the app's data stays
+    $('tClone').checked = false; $('tRand').checked = false;
+    if (!state.saved) { view('form'); showErr(T('my.need')); return true; }
+    start(); return true;
+  }
+  function renewNextBtn(q) {
+    var more = q && q.i + 1 < q.q.length, b = $('nextBtn');
+    b.hidden = !q; if (!q) return;
+    b.textContent = more ? T('my.next') + ' · ' + T('my.of', { i: q.i + 2, n: q.q.length }) : T('my.done');
+    b.onclick = function () { var x = rq(); if (!x) return; x.i++; rqSave(x); if (x.i < x.q.length) renewRun(); else { rqSave(null); b.hidden = true; $('bQueue').hidden = true; location.href = './'; } };
+  }
+  function renewDone(ok, why) { var q = rq(); if (!q) return; q.res = q.res || []; q.res[q.i] = ok ? 'ok' : why; rqSave(q); renewNextBtn(q); $('dNote').textContent = ok ? $('dNote').textContent : why; }
+  function renewSkip(why) { var q = rq(); if (!q) return; M.toast(T('my.failed', { r: why })); q.res = q.res || []; q.res[q.i] = why; q.i++; rqSave(q); if (q.i < q.q.length) setTimeout(renewRun, 900); else { rqSave(null); view('form'); $('bQueue').hidden = true; } }
+  function renewFail(why) { if (!rq()) return false; renewSkip(why); return true; }
+
+  /* ---------- QR: install on another device ---------- */
+  var qrSheet = M.sheet($('qrSheet'));
+  $('qrBtn').addEventListener('click', function () {
+    if (!state.install) return;
+    var link = location.origin + '/install.html?m=' + encodeURIComponent(state.install);
+    function draw() {
+      var q = qrcode(0, 'M'); q.addData(link); q.make();
+      $('qrBox').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+      qrSheet.open(false);
+    }
+    if (window.qrcode) draw();
+    else { var s = document.createElement('script'); s.src = 'vendor/qrcode/qrcode.js'; s.onload = draw; document.head.appendChild(s); }
+  });
 
   /* ---------- drag & drop ---------- */
   function dropify(dropId, inputId) {
@@ -372,8 +454,12 @@
   /* ---------- init ---------- */
   (async function () {
     try { showSaved(await MadarCerts.info()); } catch (e) { showSaved(null); }
-    var id = new URLSearchParams(location.search).get('app');
-    if (id) {
+    var p = new URLSearchParams(location.search), id = p.get('app');
+    if (p.get('renew') && rq()) { renderRecent(); refresh(); renewRun(); return; }
+    if (p.get('pick')) {
+      var x = null; try { x = JSON.parse(sessionStorage.getItem('madar.pick') || 'null'); } catch (e) {}
+      if (x && safeUrl(x.url)) { state.app = { id: x.id, name: x.name, icon: x.icon, url: x.url, size: x.size, version: x.version, src: x.src, srcName: x.srcName, lib: !!x.lib && !x.src }; showSource(); }
+    } else if (id) {
       var a = await loadCatalogApp(id);
       if (a && safeUrl(a.url)) { state.app = a; showSource(); }
     }

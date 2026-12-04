@@ -32,12 +32,6 @@ function category(bundle, name, desc) {
   return 'أخرى';
 }
 
-const cleanDesc = (s) => {
-  let t = String(s || '').replace(/Get pinged when any of your tweaks update[\s\S]*$/i, '');
-  t = t.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
-  if (t.length > 260) { t = t.slice(0, 260); const i = t.lastIndexOf(' '); if (i > 200) t = t.slice(0, i); }
-  return t;
-};
 const httpsUrl = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && plausibleHost(u.hostname) ? u.href : ''; } catch { return ''; } };
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const isTv = (a) => /tvos only/i.test(a.name || '') || /(^|\.)tvos(\.|$)/i.test(a.bundleIdentifier || '');
@@ -73,9 +67,35 @@ function newer(a, b) {
   return String(a.fullDate || '') > String(b.fullDate || '');
 }
 
-/** One entry per bundle id (newest build wins), tvOS-only builds removed. */
+const fullDesc = (s) => {
+  let t = String(s || '').replace(/Get pinged when any of your tweaks update[\s\S]*$/i, '');
+  t = t.replace(/https?:\/\/\S+/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (t.length > 3000) { t = t.slice(0, 3000); const i = t.lastIndexOf(' '); if (i > 2800) t = t.slice(0, i); t += '…'; }
+  return t;
+};
+const shotsOf = (a) => {
+  const raw = [].concat(a.screenshotURLs || [], a.screenshots && !Array.isArray(a.screenshots) ? [].concat(a.screenshots.iphone || [], a.screenshots.ipad || []) : a.screenshots || []);
+  const out = [];
+  for (const x of raw) { const u = httpsUrl(typeof x === 'string' ? x : x && (x.imageURL || x.url)); if (u && !out.includes(u)) out.push(u); if (out.length >= 8) break; }
+  return out;
+};
+const versOf = (a) => (Array.isArray(a.versions) ? a.versions : []).slice(0, 8).map((v) => ({
+  v: str(v.version, 40), date: str(v.date, 10), size: Math.max(0, Math.floor(Number(v.size) || 0)), notes: str(v.localizedDescription, 300),
+})).filter((v) => v.v);
+
+/** Detail shard of a bundle id (stable, 32 shards). */
+export const SHARDS = 32;
+export function shardOf(id) {
+  let h = 0x811c9dc5; const s = String(id).toLowerCase();
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h % SHARDS;
+}
+
+/** One entry per bundle id (newest build wins), tvOS-only builds removed.
+    Returns the list index (apps) and per-app details (full description, screenshots,
+    version history, other builds of the same bundle id in the source). */
 export function buildCatalog(src, sourceUrl = SOURCE_URL) {
-  const best = new Map(); const order = [];
+  const best = new Map(); const order = []; const all = new Map();
   for (const a of src.apps) {
     if (!a || typeof a !== 'object' || isTv(a)) continue;
     const bundle = str(a.bundleIdentifier || a.bundleID, 155);
@@ -83,14 +103,23 @@ export function buildCatalog(src, sourceUrl = SOURCE_URL) {
     if (!bundle || !url) continue;
     const key = bundle.toLowerCase();
     const prev = best.get(key);
-    if (!prev) { best.set(key, a); order.push(key); }
-    else if (newer(a, prev)) best.set(key, a);
+    if (!prev) { best.set(key, a); order.push(key); all.set(key, [a]); }
+    else { all.get(key).push(a); if (newer(a, prev)) best.set(key, a); }
   }
+  const details = {};
   const apps = order.map((key) => {
     const a = best.get(key);
     const bundle = str(a.bundleIdentifier || a.bundleID, 155);
     const name = str(a.name, 120) || bundle;
-    const description = cleanDesc(a.localizedDescription || a.subtitle);
+    const d = { desc: fullDesc(a.localizedDescription), sub: str(a.subtitle, 120) };
+    const shots = shotsOf(a); if (shots.length) d.shots = shots;
+    const vers = versOf(a); if (vers.length > 1) d.vers = vers;
+    const others = all.get(key).filter((b) => b !== a).sort((x, y) => (newer(x, y) ? -1 : 1)).slice(0, 6)
+      .map((b) => ({ name: str(b.name, 120), v: str(b.version, 40), date: str(b.versionDate, 10), size: Math.max(0, Math.floor(Number(b.size) || 0)), dev: str(b.developerName, 80), url: httpsUrl(b.downloadURL), icon: httpsUrl(b.iconURL || b.icon) }))
+      .filter((b) => b.url && b.url !== httpsUrl(a.downloadURL));
+    if (others.length) d.builds = others;
+    if (d.sub && d.desc.startsWith(d.sub)) d.sub = '';
+    details[bundle] = d;
     return {
       id: bundle,
       name,
@@ -98,7 +127,6 @@ export function buildCatalog(src, sourceUrl = SOURCE_URL) {
       version: str(a.version, 40) || '—',
       minOS: str(a.minOSVersion, 16),
       developer: str(a.developerName, 80),
-      description,
       icon: httpsUrl(a.iconURL || a.icon),
       url: httpsUrl(a.downloadURL),
       bundle,
@@ -106,12 +134,20 @@ export function buildCatalog(src, sourceUrl = SOURCE_URL) {
       size: Math.max(0, Math.floor(Number(a.size) || 0)),
     };
   });
-  return { source: sourceUrl, built: new Date().toISOString(), apps };
+  return { source: sourceUrl, built: new Date().toISOString(), apps, details };
 }
 
-export function hostsOf(apps) {
+/** Splits details into SHARDS objects keyed by shard number. */
+export function shardDetails(details, keep) {
+  const out = Array.from({ length: SHARDS }, () => ({}));
+  for (const [id, d] of Object.entries(details)) if (!keep || keep.has(id)) out[shardOf(id)][id] = d;
+  return out;
+}
+
+export function hostsOf(apps, details) {
   const s = new Set();
-  for (const a of apps) { try { const h = new URL(a.url).hostname.toLowerCase(); if (plausibleHost(h)) s.add(h); } catch {} }
+  const add = (u) => { try { const h = new URL(u).hostname.toLowerCase(); if (plausibleHost(h)) s.add(h); } catch {} };
+  for (const a of apps) { add(a.url); const d = details && details[a.id]; if (d && d.builds) d.builds.forEach((b) => add(b.url)); }
   return [...s].sort();
 }
 
