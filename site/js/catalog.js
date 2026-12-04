@@ -44,10 +44,8 @@ function open(id){
   const a=catalog.find(x=>x.id===id);if(!a)return;
   $('sIcon').innerHTML=icon(a);
   $('sTitle').textContent=clean(a.name);
-  $('sSub').textContent=a.developer||'';
   const c=[['الفئة',a.category]];const v=ver(a.version);if(v)c.push(['الإصدار',LTR(v)]);if(a.minOS)c.push(['iOS',LTR(a.minOS+'+')]);if(a.size)c.push(['الحجم',LTR(size(a.size))]);
   $('sChips').innerHTML=c.map(([k,x])=>`<div><small>${esc(k)}</small><b>${esc(x)}</b></div>`).join('');
-  $('sDesc').textContent=(a.description||'').slice(0,300);
   $('sSign').href=signHref(a);
   lastFocus=document.activeElement;back.classList.add('open');document.body.style.overflow='hidden';$('x').focus({preventScroll:true});
 }
