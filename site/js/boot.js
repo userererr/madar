@@ -35,7 +35,7 @@
     'sec.updates': ['تحديثات لتطبيقاتك', 'Updates for you'], 'sec.new': ['الأحدث', 'New'],
     'sec.cats': ['الأقسام', 'Categories'], 'sec.top': ['الأكثر تحميل', 'Most downloaded'], 'sec.favs': ['المفضلة', 'Favorites'], 'sec.all': ['كل التطبيقات', 'All apps'],
     'sec.results': ['النتائج', 'Results'], 'see.all': ['الكل', 'See all'],
-    'empty': ['لا نتائج', 'No results'], 'get': ['تثبيت', 'Get'], 'update': ['تحديث', 'Update'],
+    'empty': ['لا نتائج', 'No results'], 'cancel': ['إلغاء', 'Cancel'], 'get': ['تثبيت', 'Get'], 'update': ['تحديث', 'Update'],
     'cat.all': ['الكل', 'All'], 'cat.apps': ['التطبيقات', 'Apps'], 'cat.games': ['الألعاب', 'Games'], 'cat.fav': ['المفضلة', 'Favorites'],
     'c.الألعاب': ['الألعاب', 'Games'], 'c.تواصل': ['تواصل', 'Social'], 'c.ترفيه': ['ترفيه', 'Entertainment'],
     'c.صور وفيديو': ['صور وفيديو', 'Photo & Video'], 'c.موسيقى': ['موسيقى', 'Music'], 'c.إنتاجية': ['إنتاجية', 'Productivity'],

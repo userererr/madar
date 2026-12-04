@@ -74,13 +74,12 @@
   }, true);
 
   /* ---------- scroll: large title, glass bar, sticky search ---------- */
-  var lt = document.querySelector('.lt'), sbar = document.querySelector('.sbar'), raf = 0;
+  var lt = document.querySelector('.lt'), raf = 0;
   function onScroll() {
     raf = 0;
     var y = sc ? sc.scrollTop : 0;
     d.classList.toggle('scrolled', y > 6);
     if (lt) lt.style.setProperty('--k', Math.max(0, Math.min(1, y / 70)).toFixed(3));
-    if (sbar) d.classList.toggle('stuck', y > 2 && sbar.getBoundingClientRect().top <= (sc.getBoundingClientRect().top + parseFloat(getComputedStyle(sc).paddingTop)) + 1);
   }
   if (sc) { sc.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(onScroll); }, { passive: true }); onScroll(); }
   /* keep each tab's scroll position for this session (restored once its content is tall enough) */
@@ -104,6 +103,19 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
   // iOS ignores user-scalable=no; block pinch on the shell (double-tap zoom is off via touch-action)
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+
+  /* ---------- search field (App Store style): ⓧ clears, Cancel shows while focused ---------- */
+  (function () {
+    var bar = document.querySelector('.sbar'), q = document.getElementById('q'), clr = document.getElementById('qClr'), cn = document.getElementById('qCancel');
+    if (!bar || !q) return;
+    function fire() { q.dispatchEvent(new Event('input', { bubbles: true })); }
+    q.addEventListener('focus', function () { bar.classList.add('on'); });
+    q.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== q && !q.value) bar.classList.remove('on'); }, 150); });
+    q.addEventListener('input', function () { if (clr) clr.hidden = !q.value; });
+    if (clr && !clr.dataset.own) clr.addEventListener('click', function () { if (!q.value) return; q.value = ''; clr.hidden = true; fire(); q.focus(); });
+    bar.addEventListener('submit', function (e) { e.preventDefault(); fire(); q.blur(); });
+    if (cn) { cn.addEventListener('pointerdown', function (e) { e.preventDefault(); }); cn.addEventListener('click', function () { q.value = ''; if (clr) clr.hidden = true; fire(); q.blur(); bar.classList.remove('on'); }); }
+  })();
 
   /* ---------- toast ---------- */
   var tEl = null, tT = 0;
