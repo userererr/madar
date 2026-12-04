@@ -5,6 +5,7 @@
   'use strict';
   var M = window.Madar, T = M.T, esc = M.esc;
   var CFG = window.MADAR_CONFIG || { api: '/api', maxIpaMB: 2048 };
+  var FILES = (CFG.files || CFG.api).replace(/\/+$/, '');
   var $ = function (id) { return document.getElementById(id); };
   var LTR = function (x) { return '\u2066' + x + '\u2069'; };
   var mb = function (n) { return LTR(M.size(n)); };
@@ -252,20 +253,45 @@
       }
     };
     w.onerror = function () { stopWorker(); view('form'); showErr(msg('memory')); };
-    var job = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: CFG.api + '/proxy' };
+    var job = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: FILES + '/proxy' };
     if (state.ipa) job.file = state.ipa;
     else { job.url = a.url; job.size = a.size || 0; job.direct = corsGet(a.url); if (!a.lib && a.src) job.src = a.src; }
     w.postMessage(job);
   }
 
   /* ---------- upload + install ---------- */
-  async function uploadBlob(u, blob) {
-    if (!window.MadarBlob || !u.blob) throw code('upload');
-    await window.MadarBlob.put(u.blob.pathname, blob, {
-      access: 'public', token: u.blob.token, contentType: 'application/octet-stream',
-      multipart: !!u.blob.multipart,
-      onUploadProgress: function (e) { if (e && e.total) progress('upload', e.loaded / e.total, e.loaded, e.total); }
+  // The signed IPA goes straight from the browser to Madar's file worker (Cloudflare) in fixed-size
+  // parts, using the one-file upload token minted by /upload (exact size, expires with the link).
+  function putPart(url, body, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('PUT', url);
+      x.setRequestHeader('Content-Type', 'application/octet-stream');
+      x.upload.onprogress = function (e) { onProgress(e.loaded || 0); };
+      x.onload = function () { x.status >= 200 && x.status < 300 ? resolve() : reject(code(x.status === 429 ? 'rate' : 'upload')); };
+      x.onerror = x.ontimeout = function () { reject(code('upload')); };
+      x.send(body);
     });
+  }
+  async function uploadBlob(u, blob) {
+    var up = u && u.upload;
+    if (!up || !up.base || !up.partSize) throw code('upload');
+    var total = blob.size, n = up.parts, done = new Array(n).fill(0), next = 0;
+    function report() { var got = 0; for (var i = 0; i < n; i++) got += done[i]; progress('upload', got / total, got, total); }
+    async function lane() {
+      while (next < n) {
+        var i = next++, a = i * up.partSize, part = blob.slice(a, Math.min(total, a + up.partSize));
+        for (var t = 0; ; t++) {
+          try { await putPart(up.base + i + '?' + up.query, part, function (l) { done[i] = l; report(); }); break; }
+          catch (e) { done[i] = 0; if (e.code === 'rate' || t >= 2) throw e; await new Promise(function (r) { setTimeout(r, 600 * (t + 1)); }); }
+        }
+        done[i] = part.size; report();
+      }
+    }
+    var lanes = []; for (var k = 0; k < Math.min(3, n); k++) lanes.push(lane());
+    await Promise.all(lanes);
+    var r = await fetch(up.base + 'done?' + up.query, { method: 'POST', credentials: 'omit' });
+    if (!r.ok) throw code('upload');
   }
   async function finish(blob, meta) {
     var a = state.app;
@@ -287,7 +313,7 @@
 
     progress('upload', 0);
     try {
-      var r = await fetch(CFG.api + '/upload', {
+      var r = await fetch(FILES + '/upload', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit',
         body: JSON.stringify({ size: blob.size, bundleId: meta.bundleId, version: meta.version, name: meta.name })
       });

@@ -1,6 +1,6 @@
-// GET /api/manifest?k&e&b&v&t&s -> OTA manifest.plist for itms-services.
-// Only links minted by /api/upload (HMAC) and not yet expired are served; the IPA URL
-// inside points at the uploaded blob, which the cleanup job deletes when the link expires.
+// GET /api/manifest?k&e&b&v&t&s -> OTA manifest.plist for itms-services, for install links minted
+// BEFORE the move to the Cloudflare Worker (they expire within 12h). New links point at the
+// Worker's /manifest; this endpoint can be deleted once the old links have expired.
 import { blobToken, blobUrl } from './_lib/blob.js';
 import { clientIp, rateLimit, linkSecret, verifyParams, RE, cleanTitle } from './_lib/guard.js';
 
