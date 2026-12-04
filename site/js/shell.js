@@ -1,8 +1,163 @@
-/* Madar app shell: compact title in the glass bar once the large title scrolls away. */
+/* Madar app shell (every page): large title that shrinks on scroll, glass bars,
+   image fade-in, toasts, bottom sheets (drag to dismiss), shared icons and
+   on-device lists (favorites, install history, recent). Needs boot.js. */
 (function () {
   'use strict';
-  var big = document.querySelector('.large h1'), root = document.documentElement;
-  if (!big || !('IntersectionObserver' in window)) return;
-  new IntersectionObserver(function (e) { root.classList.toggle('scrolled', !e[0].isIntersecting); },
-    { rootMargin: '-60px 0px 0px 0px', threshold: 0 }).observe(big);
+  var M = window.Madar, d = document.documentElement;
+  var sc = document.getElementById('scroller');
+
+  /* ---------- icons (vector only) ---------- */
+  var P = {
+    star: '<path d="M12 3.5c.6 3.9 2.1 5.4 6 6-3.9.6-5.4 2.1-6 6-.6-3.9-2.1-5.4-6-6 3.9-.6 5.4-2.1 6-6z"/><path d="M18.5 15.5c.3 1.6.9 2.2 2.5 2.5-1.6.3-2.2.9-2.5 2.5-.3-1.6-.9-2.2-2.5-2.5 1.6-.3 2.2-.9 2.5-2.5z"/>',
+    grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/>',
+    game: '<path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.4l-.8 4a2.6 2.6 0 0 1-4.4 1.3L13.6 16h-3.2l-2.1 1.7a2.6 2.6 0 0 1-4.4-1.3l-.8-4A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 10.2v3M6.5 11.7h3"/><circle cx="15.5" cy="11" r=".6" fill="currentColor"/><circle cx="17" cy="12.8" r=".6" fill="currentColor"/>',
+    chat: '<path d="M20 11.5c0 4-3.6 7-8 7-1.1 0-2.2-.2-3.1-.5L4.5 19.5l1.2-3.4C4.6 14.8 4 13.2 4 11.5c0-4 3.6-7 8-7s8 3 8 7z"/>',
+    tv: '<rect x="3" y="5" width="18" height="12.5" rx="3"/><path d="m10.5 9 4 2.25-4 2.25z"/><path d="M8.5 20.5h7"/>',
+    cam: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.3" r="3.4"/>',
+    music: '<path d="M9 18V6.2l10-2.2v11.8"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15.8" r="2.5"/>',
+    todo: '<rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="m8 9 1.6 1.6L12.5 7.7M8 15l1.6 1.6 2.9-2.9M14.5 9.5H16M14.5 15.5H16"/>',
+    tool: '<path d="M14.6 6.3a4 4 0 0 0-5.3 5.3l-5 5a1.9 1.9 0 0 0 2.7 2.7l5-5a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.3-.4-.4-2.3z"/>',
+    heart: '<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/>',
+    pulse: '<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M7 12h2.4l1.3-2 2 4 1.3-2H17"/>',
+    edu: '<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c0 1.3 2.5 2.8 5.5 2.8s5.5-1.5 5.5-2.8v-4.2M21.5 9.5v5"/>',
+    compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    bag: '<path d="M5 8h14l-1 11.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
+    dots: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
+    shield: '<path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    news: '<rect x="3.5" y="4.5" width="14" height="15" rx="2.5"/><path d="M17.5 8.5h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1M7 8.5h7M7 12h7M7 15.5h4"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    share: '<path d="M12 15V3.5m0 0L8 7.5m4-4 4 4"/><path d="M8 11H6.5A2.5 2.5 0 0 0 4 13.5v4A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-4a2.5 2.5 0 0 0-2.5-2.5H16"/>',
+    down: '<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    gift: '<rect x="3.5" y="8" width="17" height="4.5" rx="1.5"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5M12 8v12.5M12 8C10 4 6.5 4.5 7 7c.3 1.2 2.5 1 5 1zm0 0c2-4 5.5-3.5 5-1-.3 1.2-2.5 1-5 1z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12"/>',
+    chev: '<path d="m9 6 6 6-6 6"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM18 14h2.5M14 18v2.5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    sparkle: '<path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/>',
+    home: '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/>',
+    layers: '<path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/>'
+  };
+  var CAT = { 'الكل': 'star', 'التطبيقات': 'grid', 'الألعاب': 'game', 'تواصل': 'chat', 'ترفيه': 'tv', 'صور وفيديو': 'cam', 'موسيقى': 'music', 'إنتاجية': 'todo', 'أدوات': 'tool', 'صحة ولياقة': 'pulse', 'تعليم': 'edu', 'سفر وملاحة': 'compass', 'تسوق': 'bag', 'أخرى': 'dots', 'المفضلة': 'heart' };
+  function icon(n, w) { var p = P[CAT[n] || n]; return p ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.8) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>' : ''; }
+
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var safeUrl = function (v) { try { var u = new URL(v); return u.protocol === 'https:' ? u.href : ''; } catch (e) { return ''; } };
+  // Library names often carry build tags; show a clean name.
+  var clean = function (n) {
+    var o = String(n || '');
+    return o.replace(/\s*\([^)]*(?:\d|patched|ipavault|nfb|testflight|tweak)[^)]*\)/ig, '').replace(/\s*(?:[-–]|·)\s*(?:patched|not patched|ipavault|testflight|nfb|tubevault).*$/i, '').replace(/\s+v?\d+(?:\.\d+){1,}(?:[_-][\w.-]+)?$/i, '').trim() || o;
+  };
+  var letter = function (n) { return esc(clean(n).trim().slice(0, 1).toUpperCase() || '?'); };
+  function ico(src, name, cls) {
+    var u = /^blob:/.test(src || '') ? src : safeUrl(src || '');
+    cls = 'ico' + (cls ? ' ' + cls : '');
+    return u ? '<img class="' + cls + '" src="' + esc(u) + '" alt="" loading="lazy" decoding="async" data-l="' + letter(name) + '">' : '<span class="' + cls + ' fb">' + letter(name) + '</span>';
+  }
+  document.addEventListener('load', function (e) { var i = e.target; if (i.tagName === 'IMG' && i.classList.contains('ico')) i.classList.add('ok'); }, true);
+  document.addEventListener('error', function (e) {
+    var i = e.target;
+    if (i.tagName === 'IMG' && i.dataset.l !== undefined) { var s = document.createElement('span'); s.className = i.className.replace(/\bok\b/, '') + ' fb'; s.textContent = i.dataset.l; i.replaceWith(s); }
+    else if (i.tagName === 'IMG' && i.dataset.hide !== undefined) i.remove();
+  }, true);
+
+  /* ---------- scroll: large title, glass bar, sticky search ---------- */
+  var lt = document.querySelector('.lt'), sbar = document.querySelector('.sbar'), raf = 0;
+  function onScroll() {
+    raf = 0;
+    var y = sc ? sc.scrollTop : 0;
+    d.classList.toggle('scrolled', y > 6);
+    if (lt) lt.style.setProperty('--k', Math.max(0, Math.min(1, y / 70)).toFixed(3));
+    if (sbar) d.classList.toggle('stuck', y > 2 && sbar.getBoundingClientRect().top <= (sc.getBoundingClientRect().top + parseFloat(getComputedStyle(sc).paddingTop)) + 1);
+  }
+  if (sc) { sc.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(onScroll); }, { passive: true }); onScroll(); }
+  // iOS ignores user-scalable=no; block pinch on the shell (double-tap zoom is off via touch-action)
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+
+  /* ---------- toast ---------- */
+  var tEl = null, tT = 0;
+  function toast(msg) {
+    if (!tEl) { tEl = document.createElement('div'); tEl.className = 'toast'; tEl.setAttribute('role', 'status'); document.body.appendChild(tEl); }
+    tEl.textContent = msg; tEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { tEl.classList.remove('on'); }, 1800);
+  }
+
+  /* ---------- sheets ---------- */
+  var scrim = null, openSheet = null, lastFocus = null;
+  function sheet(el, onClose) {
+    if (!scrim) { scrim = document.createElement('div'); scrim.className = 'scrim'; document.body.appendChild(scrim); scrim.addEventListener('click', function () { close(); }); }
+    var grab = el.querySelector('.grab'), body = el.querySelector('.sheet-body');
+    function open(push) {
+      if (openSheet && openSheet !== api) openSheet.close(true);
+      lastFocus = document.activeElement;
+      openSheet = api; el.hidden = false; void el.offsetHeight;
+      el.classList.add('open'); scrim.classList.add('open'); el.setAttribute('aria-hidden', 'false');
+      if (body) body.scrollTop = 0;
+      if (push !== false && history.pushState) history.pushState({ sheet: el.id }, '', push || location.href);
+      el.focus({ preventScroll: true });
+    }
+    function close(silent) {
+      if (openSheet !== api) return;
+      openSheet = null; el.classList.remove('open'); scrim.classList.remove('open'); el.setAttribute('aria-hidden', 'true');
+      if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+      if (onClose) onClose();
+      if (!silent && history.state && history.state.sheet === el.id) history.back();
+    }
+    // drag down to dismiss (phones)
+    var y0 = null, dy = 0, t0 = 0;
+    function down(e) { if (innerWidth >= 900) return; if (e.target.closest('.grab') || (body && body.scrollTop <= 0)) { y0 = e.touches ? e.touches[0].clientY : e.clientY; dy = 0; t0 = Date.now(); } }
+    function move(e) {
+      if (y0 == null) return; var y = e.touches ? e.touches[0].clientY : e.clientY; dy = Math.max(0, y - y0);
+      if (dy > 4) { el.classList.add('drag'); el.style.transform = 'translate3d(0,' + dy + 'px,0)'; if (e.cancelable) e.preventDefault(); }
+    }
+    function up() {
+      if (y0 == null) return; y0 = null; el.classList.remove('drag'); el.style.transform = '';
+      if (dy > 110 || (dy > 40 && Date.now() - t0 < 250)) close();
+    }
+    el.addEventListener('touchstart', down, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', up); el.addEventListener('touchcancel', up);
+    if (grab) grab.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') { down(e); var mm = function (ev) { move(ev); }, mu = function () { up(); removeEventListener('pointermove', mm); removeEventListener('pointerup', mu); }; addEventListener('pointermove', mm); addEventListener('pointerup', mu); } });
+    var x = el.querySelector('.x'); if (x) x.addEventListener('click', function () { close(); });
+    var api = { open: open, close: close, el: el };
+    return api;
+  }
+  addEventListener('popstate', function () { if (openSheet) openSheet.close(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openSheet) openSheet.close(); });
+
+  /* ---------- on-device lists ---------- */
+  var favs = {
+    all: function () { return M.json('madar.favs', []); },
+    has: function (k) { return favs.all().some(function (f) { return f.k === k; }); },
+    toggle: function (item) {
+      var l = favs.all(), i = l.findIndex(function (f) { return f.k === item.k; });
+      if (i >= 0) l.splice(i, 1); else l.unshift(item);
+      M.setJson('madar.favs', l.slice(0, 200)); return i < 0;
+    }
+  };
+  var hist = {
+    all: function () { return M.json('madar.history', []); },
+    add: function (e) { var l = hist.all(); l.unshift(e); M.setJson('madar.history', l.slice(0, 60)); },
+    // newest entry per catalog id
+    byId: function () { var m = {}; hist.all().forEach(function (h) { if (h.id && !m[h.id]) m[h.id] = h; }); return m; }
+  };
+  // simple version compare for "update available" badges
+  function vparts(v) { return String(v || '').split(/[^0-9]+/).filter(Boolean).slice(0, 6).map(Number); }
+  function newerVersion(a, b) {
+    var x = vparts(a), y = vparts(b); if (!x.length || !y.length) return false;
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var df = (x[i] || 0) - (y[i] || 0); if (df) return df > 0; }
+    return false;
+  }
+
+  Object.assign(M, { icon: icon, esc: esc, safeUrl: safeUrl, clean: clean, ico: ico, toast: toast, sheet: sheet, favs: favs, hist: hist, newerVersion: newerVersion, scroller: sc });
 })();

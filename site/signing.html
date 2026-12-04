@@ -1,144 +1,160 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-title="sg.title" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#08070a">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="مَدار — مكتبة التطبيقات وتوقيع IPA على جهازك">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="مَدار">
-  <title>مَدار — توقيع IPA</title>
+  <meta name="format-detection" content="telephone=no">
+  <title>مَدار — التوقيع</title>
+  <script src="js/boot.js"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/plex-arabic-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/fonts.css">
-  <link rel="stylesheet" href="css/madar.css">
-  <link rel="stylesheet" href="css/signer.css">
-<script defer src="/_vercel/insights/script.js"></script>
+  <link rel="stylesheet" href="css/app.css">
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-  <div class="sky" aria-hidden="true">
-    <i class="aur a1"></i><i class="aur a2"></i><i class="aur a3"></i>
-    <svg class="orbits" viewBox="0 0 800 800" fill="none"><defs><linearGradient id="skyG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9c6" stop-opacity=".55"/><stop offset=".5" stop-color="#e5b276" stop-opacity=".12"/><stop offset="1" stop-color="#c98a52" stop-opacity=".45"/></linearGradient></defs>
-      <g class="o1"><ellipse cx="400" cy="400" rx="380" ry="130" transform="rotate(-22 400 400)" stroke="url(#skyG)" stroke-width="1" vector-effect="non-scaling-stroke"/><circle cx="752" cy="258" r="3" fill="#f6d6a6"/></g>
-      <g class="o2"><ellipse cx="400" cy="400" rx="300" ry="96" transform="rotate(18 400 400)" stroke="url(#skyG)" stroke-width="1" vector-effect="non-scaling-stroke"/><circle cx="114.7" cy="307.3" r="2.2" fill="#f6d6a6" fill-opacity=".8"/></g>
-      <g class="o3"><circle cx="400" cy="400" r="230" stroke="url(#skyG)" stroke-width="1" stroke-dasharray="1 7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></g>
-    </svg>
-    <canvas id="stars"></canvas>
-  </div>
-  <header class="top"><div class="wrap">
-    <span class="ttl" aria-hidden="true">التوقيع</span>
-    <nav class="nav"><a href="./">المكتبة</a><a href="signing.html" aria-current="page">التوقيع</a></nav>
+  <div class="sky" aria-hidden="true"><i class="aur a1"></i><i class="aur a2"></i><canvas id="stars"></canvas></div>
+  <header class="nb"><div class="wrap nb-in">
+    <a class="nb-brand" href="./" aria-label="مَدار"><img src="icons/mark-simple.svg" alt="" width="30" height="30"><span data-i18n="app">مَدار</span></a>
+    <span class="nb-t" aria-hidden="true" data-i18n="sg.title">التوقيع</span>
+    <div class="nb-end"><nav class="nav" aria-label="التنقل"><a href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg><span data-i18n="nav.lib">المكتبة</span></a><a href="sources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></svg><span data-i18n="nav.src">المصادر</span></a><a href="signing.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg><span data-i18n="nav.sign">التوقيع</span></a><a href="news.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="14" height="15" rx="2.5"/><path d="M17.5 8.5h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1M7 8.5h7M7 12h7M7 15.5h4"/></svg><span data-i18n="nav.news">الأخبار</span></a><a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i18n="nav.set">الإعدادات</span></a></nav></div>
   </div></header>
-
-  <main class="wrap sg">
-    <section class="intro large">
-      <div>
-        <h1><span class="gtxt">توقيع IPA</span></h1>
-      </div>
-      <div class="intro-acts"><a class="pill solid" href="#card">ابدأ التوقيع</a><a class="pill" href="./">مكتبة IPA</a></div>
-    </section>
-
+  <main class="scroller" id="scroller"><div class="wrap">
+    <section class="lt"><div><h1 data-i18n="sg.title">التوقيع</h1></div></section>
     <div class="sg-grid">
-    <section class="card lux" id="card" aria-label="أداة التوقيع">
-      <span class="spec" aria-hidden="true"></span>
-      <ol class="flow" id="flow" aria-hidden="true"><li data-k="ipa"><i>1</i>الملف</li><li data-k="cert"><i>2</i>الشهادة</li><li data-k="go"><i>3</i>توقيع</li></ol>
-
-      <!-- form -->
+    <section class="card lux" id="card" aria-label="التوقيع">
       <div id="form">
-        <div class="lbl">ملف IPA</div>
-        <label class="drop big" id="ipaDrop">
+        <div class="g-h" data-i18n="sg.ipa">ملف IPA</div>
+        <label class="drop big tap" id="ipaDrop">
           <input type="file" id="ipaInput" accept=".ipa,application/octet-stream" hidden>
-          <span class="drop-empty"><span class="d-orb" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><linearGradient id="dG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0D4"/><stop offset=".45" stop-color="#EEC38D"/><stop offset="1" stop-color="#B9773F"/></linearGradient><linearGradient id="dR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F6D6A6" stop-opacity="0"/><stop offset=".5" stop-color="#F6D6A6" stop-opacity=".7"/><stop offset="1" stop-color="#F6D6A6" stop-opacity="0"/></linearGradient></defs><g class="o-a"><ellipse cx="60" cy="60" rx="56" ry="19" transform="rotate(-22 60 60)" fill="none" stroke="url(#dR)" stroke-width="1"/><circle cx="111.9" cy="39" r="2.4" fill="#FBE3BD"/></g><g class="o-b"><circle cx="60" cy="60" r="44" fill="none" stroke="#F6D6A6" stroke-opacity=".22" stroke-width=".8" stroke-dasharray="1 5" stroke-linecap="round"/><circle cx="60" cy="16" r="1.8" fill="#F6D6A6"/></g><circle cx="60" cy="60" r="27" fill="url(#dG)"/><path d="M60 69V50m0 0-7 7m7-7 7 7M50 73h20" fill="none" stroke="#2a190b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>اضغط للاختيار</b><small>.ipa</small></span>
+          <span class="drop-empty"><span class="d-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg></span><b data-i18n="sg.pick">اضغط للاختيار</b><small dir="ltr">.ipa</small></span>
         </label>
-        <div id="recentBox" hidden><div class="lbl">آخر تطبيقاتك</div><div class="recent" id="recent"></div></div>
+        <div id="recentBox" hidden><div class="g-h" data-i18n="sg.recent">آخر تطبيقاتك</div><div class="mini" id="recent"></div></div>
         <div class="chosen" id="ipaChosen" hidden>
           <span id="ipaIcon"></span>
           <span class="c-info"><b id="ipaName"></b><small id="ipaSub"></small></span>
-          <button class="c-x" type="button" id="ipaClear" aria-label="إزالة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <button class="icon-btn" type="button" id="ipaClear" aria-label="إزالة" data-i18n-aria="sg.remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
 
-        <div class="lbl">الشهادة</div>
-        <div class="chosen cert-saved" id="certSaved" hidden>
-          <span class="tile ok-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></span>
+        <div class="g-h" data-i18n="sg.cert">الشهادة</div>
+        <div class="chosen" id="certSaved" hidden>
+          <span class="tile gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></span>
           <span class="c-info"><b id="certTeam"></b><small id="certSub"></small></span>
-          <button class="c-link" type="button" id="certRemove">حذف</button>
+          <button class="btn sm danger-btn" type="button" id="certRemove" data-i18n="sg.remove">حذف</button>
         </div>
         <div id="certForm">
           <div class="group">
-            <label class="drop sm" id="p12Drop"><input type="file" id="p12Input" accept=".p12,.pfx,application/x-pkcs12" hidden><span class="drop-empty"><span class="tile violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></svg></span><span class="d-txt"><b>ملف <bdi dir="ltr">.p12</bdi></b><small>p12</small></span><span class="chev" aria-hidden="true"></span></span></label>
-            <label class="drop sm" id="provDrop"><input type="file" id="provInput" accept=".mobileprovision" hidden><span class="drop-empty"><span class="tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="d-txt"><b>ملف <bdi dir="ltr">.mobileprovision</bdi></b><small>mobileprovision</small></span><span class="chev" aria-hidden="true"></span></span></label>
-            <div class="pw-row"><span class="tile gray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input class="field" id="pw" type="password" placeholder="كلمة مرور الشهادة" autocomplete="off" aria-label="كلمة مرور الشهادة"></div>
+            <label class="drop cell" id="p12Drop"><input type="file" id="p12Input" accept=".p12,.pfx,application/x-pkcs12" hidden><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></svg></span><span class="t"><b><bdi class="ib" dir="ltr">.p12</bdi></b><small dir="ltr">p12</small></span><span class="chk" aria-hidden="true"></span></label>
+            <label class="drop cell" id="provDrop"><input type="file" id="provInput" accept=".mobileprovision" hidden><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="t"><b><bdi class="ib" dir="ltr">.mobileprovision</bdi></b><small dir="ltr">mobileprovision</small></span><span class="chk" aria-hidden="true"></span></label>
+            <div class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input class="field bare" id="pw" type="password" data-i18n-ph="sg.pw" placeholder="كلمة مرور الشهادة" autocomplete="off" data-i18n-aria="sg.pw" aria-label="كلمة مرور الشهادة"></div>
           </div>
-          <label class="check"><input type="checkbox" id="saveCert" checked><span>احفظ الشهادة على هذا الجهاز فقط (لا تُرفع)</span></label>
+          <label class="check"><input type="checkbox" id="saveCert" checked><span data-i18n="sg.save">احفظ الشهادة على هذا الجهاز فقط</span></label>
         </div>
 
-        <div class="toggles solo"><label class="tg"><span><b>نسخة ثانية</b><small>ثبّته بجنب الأصلي</small></span><input type="checkbox" id="tClone"><i></i></label></div>
+        <div class="group" style="margin-top:14px"><label class="cell tg"><span class="t"><b data-i18n="sg.clone">نسخة ثانية</b><small data-i18n="sg.clone.sub">ثبّته بجنب الأصلي</small></span><input type="checkbox" id="tClone"><i class="sw"></i></label></div>
 
-        <details class="adv" id="adv">
-          <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>خيارات متقدمة<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <details class="adv group" id="adv">
+          <summary class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="t"><b data-i18n="sg.adv">خيارات متقدمة</b></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <div class="adv-body">
             <div class="grid2">
-              <label class="f"><span>Bundle ID</span><input class="field" id="oBundle" dir="ltr" placeholder="com.example.app" autocomplete="off" spellcheck="false"></label>
-              <label class="f"><span>اسم التطبيق</span><input class="field" id="oName" placeholder="اختياري" autocomplete="off"></label>
-              <label class="f"><span>الإصدار</span><input class="field" id="oVersion" dir="ltr" placeholder="1.0" autocomplete="off"></label>
-              <label class="f"><span>أقل iOS</span><input class="field" id="oMinOS" dir="ltr" placeholder="14.0" inputmode="decimal" autocomplete="off"></label>
+              <label class="f"><span>Bundle ID</span><input class="field" id="oBundle" dir="ltr" placeholder="com.example.app" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+              <label class="f"><span data-i18n="sg.name">اسم التطبيق</span><input class="field" id="oName" data-i18n-ph="sg.opt" placeholder="اختياري" autocomplete="off"></label>
+              <label class="f"><span data-i18n="sg.ver">الإصدار</span><input class="field" id="oVersion" dir="ltr" placeholder="1.0" autocomplete="off"></label>
+              <label class="f"><span data-i18n="sg.minos">أقل iOS</span><input class="field" id="oMinOS" dir="ltr" placeholder="14.0" inputmode="decimal" autocomplete="off"></label>
             </div>
-            <label class="f"><span>Entitlements</span>
-              <span class="file-btn"><input type="file" id="oEnt" accept=".plist,.xml,.entitlements"><span id="oEntName">اختر ملف plist</span></span>
-            </label>
-            <div class="toggles">
-              <label class="tg"><span><b>حذف الإضافات</b><small>PlugIns و Extensions</small></span><input type="checkbox" id="tExt"><i></i></label>
-              <label class="tg"><span><b>حذف تطبيق الساعة</b><small>Watch</small></span><input type="checkbox" id="tWatch"><i></i></label>
-              <label class="tg"><span><b>حذف UISupportedDevices</b><small>من Info.plist</small></span><input type="checkbox" id="tDevices"><i></i></label>
-              <label class="tg"><span><b>تطبيق الملفات</b><small>مشاركة الملفات</small></span><input type="checkbox" id="tFiles"><i></i></label>
-              <label class="tg"><span><b>SHA256 فقط</b><small>توقيع SHA256 فقط</small></span><input type="checkbox" id="tSha"><i></i></label>
+            <label class="f"><span>Entitlements</span><span class="file-btn"><input type="file" id="oEnt" accept=".plist,.xml,.entitlements"><span id="oEntName" data-i18n="sg.ent">اختر ملف plist</span></span></label>
+            <div class="group" style="margin-top:12px">
+              <label class="cell tg"><span class="t"><b data-i18n="sg.rand">معرّف عشوائي</b><small data-i18n="sg.rand.sub">يضيف لاحقة عشوائية</small></span><input type="checkbox" id="tRand"><i class="sw"></i></label>
+              <label class="cell tg"><span class="t"><b data-i18n="sg.ext">حذف الإضافات</b><small data-i18n="sg.ext.sub">PlugIns و Extensions</small></span><input type="checkbox" id="tExt"><i class="sw"></i></label>
+              <label class="cell tg"><span class="t"><b data-i18n="sg.watch">حذف تطبيق الساعة</b><small data-i18n="sg.watch.sub">Watch</small></span><input type="checkbox" id="tWatch"><i class="sw"></i></label>
+              <label class="cell tg"><span class="t"><b data-i18n="sg.dev">حذف قيد الأجهزة</b><small data-i18n="sg.dev.sub">UISupportedDevices</small></span><input type="checkbox" id="tDevices"><i class="sw"></i></label>
+              <label class="cell tg"><span class="t"><b data-i18n="sg.files">تطبيق الملفات</b><small data-i18n="sg.files.sub">مشاركة الملفات</small></span><input type="checkbox" id="tFiles"><i class="sw"></i></label>
+              <label class="cell tg"><span class="t"><b data-i18n="sg.sha">SHA256 فقط</b><small data-i18n="sg.sha.sub">توقيع SHA256 فقط</small></span><input type="checkbox" id="tSha"><i class="sw"></i></label>
             </div>
           </div>
         </details>
 
         <p class="err" id="formErr" role="alert" hidden></p>
-        <button class="btn primary block" id="signBtn" type="button" disabled>اختر ملف IPA أولًا</button>
+        <button class="btn primary block" id="signBtn" type="button" disabled data-i18n="sg.needIpa">اختر ملف IPA أولًا</button>
       </div>
 
-      <!-- progress -->
-      <div id="busy" class="stage" hidden>
-        <div class="ring" id="ring"><svg class="rg" viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="rgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0D4"/><stop offset=".5" stop-color="#EEC38D"/><stop offset="1" stop-color="#C98A52"/></linearGradient></defs><circle class="trk" cx="66" cy="66" r="62"/><circle class="val" cx="66" cy="66" r="62" pathLength="100"/></svg><span class="orbit" aria-hidden="true"><i></i></span><span id="bApp"></span></div>
+      <div id="busy" class="stage" hidden aria-live="polite">
+        <div class="pg">
+          <svg class="pg-svg" viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="pgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0D4"/><stop offset=".5" stop-color="#EEC38D"/><stop offset="1" stop-color="#C98A52"/></linearGradient></defs>
+            <rect class="trk" x="3" y="3" width="126" height="126" rx="34"/><path class="val" id="pgRing" d="M66 3H95A34 34 0 0 1 129 37V95A34 34 0 0 1 95 129H37A34 34 0 0 1 3 95V37A34 34 0 0 1 37 3Z" pathLength="100"/></svg>
+          <span id="bApp"></span>
+        </div>
         <b class="st-name" id="bName"></b>
-        <div class="st-phase"><small id="bPhase">جارٍ التحضير…</small><span class="pct" id="bPct">0%</span></div>
-        <div class="bar"><i id="bBar"></i></div>
-        <div class="steps" id="steps"><span data-s="download">تنزيل</span><span data-s="read">قراءة</span><span data-s="sign">توقيع</span><span data-s="pack">تجهيز</span><span data-s="upload">رفع</span></div>
-        <button class="btn block" id="cancelBtn" type="button">إلغاء</button>
+        <div class="pg-pct" dir="ltr"><span id="bPct">0</span><small>%</small></div>
+        <div class="pg-meta"><span id="bPhase"></span><span class="pg-speed" id="bSpeed" dir="ltr"></span></div>
+        <ol class="pg-steps" id="steps">
+          <li data-s="download"><i></i><span data-i18n="st.download">تنزيل</span></li>
+          <li data-s="read"><i></i><span data-i18n="st.read">قراءة</span></li>
+          <li data-s="sign"><i></i><span data-i18n="st.sign">توقيع</span></li>
+          <li data-s="pack"><i></i><span data-i18n="st.pack">تجهيز</span></li>
+          <li data-s="upload"><i></i><span data-i18n="st.upload">رفع</span></li>
+        </ol>
+        <button class="btn block" id="cancelBtn" type="button" data-i18n="sg.cancel">إلغاء</button>
       </div>
 
-      <!-- done -->
       <div id="done" class="stage" hidden>
-        <div class="ring done-ring"><span class="burst" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><svg class="rg" viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="rgD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0D4"/><stop offset=".5" stop-color="#EEC38D"/><stop offset="1" stop-color="#C98A52"/></linearGradient></defs><circle class="full" cx="66" cy="66" r="62"/></svg><span id="dApp"></span><span class="ok-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span></div>
+        <div class="pg done-pg"><svg class="pg-svg" viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="pgD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0D4"/><stop offset=".5" stop-color="#EEC38D"/><stop offset="1" stop-color="#C98A52"/></linearGradient></defs><rect class="full" x="3" y="3" width="126" height="126" rx="34"/></svg><span id="dApp"></span><span class="ok-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></div>
         <b class="st-name" id="dName"></b>
         <small id="dSub"></small>
-        <a class="btn primary block" id="installBtn" href="#" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>تثبيت</a>
-        <div class="d-row"><a class="btn" id="dlBtn" href="#" download>تنزيل IPA</a><button class="btn" id="againBtn" type="button">توقيع آخر</button></div>
+        <a class="btn primary block" id="installBtn" href="#" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span data-i18n="sg.install">تثبيت</span></a>
+        <div class="d-row"><a class="btn" id="dlBtn" href="#" download data-i18n="sg.dl">تنزيل IPA</a><button class="btn" id="qrBtn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM18 14h2.5M14 18v2.5"/></svg><span data-i18n="sg.qr">جهاز آخر</span></button></div>
+        <button class="btn block ghost" id="againBtn" type="button" data-i18n="sg.again">توقيع آخر</button>
         <p class="hint" id="dNote"></p>
       </div>
     </section>
 
-    <ol class="feats lux">
-      <li><span class="tile gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><p><b>على جهازك</b><span>التوقيع داخل المتصفح</span></p></li>
-      <li><span class="tile violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/></svg></span><p><b>شهادتك بأمان</b><span>ما تطلع من جوالك</span></p></li>
-      <li><span class="tile blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><p><b>رابط مؤقت</b><span>ملف التثبيت يُحذف تلقائيًا خلال 24 ساعة</span></p></li>
-    </ol>
+    <ul class="feats lux">
+      <li><span class="tile gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><p><b data-i18n="f.device">على جهازك</b><span data-i18n="f.device.s">التوقيع داخل المتصفح</span></p></li>
+      <li><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></span><p><b data-i18n="f.safe">شهادتك بأمان</b><span data-i18n="f.safe.s">ما تطلع من جوالك</span></p></li>
+      <li><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><p><b data-i18n="f.temp">رابط مؤقت</b><span data-i18n="f.temp.s">يُحذف خلال 24 ساعة</span></p></li>
+    </ul>
     </div>
-  </main>
-
-  <nav class="tabbar" aria-label="التنقل">
-    <a href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg>المكتبة</a>
-    <a href="signing.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>التوقيع</a>
-  </nav>
-
+    <section class="guides sec" lang="ar" dir="rtl">
+      <article class="guide lux" id="free">
+        <div class="guide-h"><span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4.5" rx="1.5"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5M12 8v12.5M12 8C10 4 6.5 4.5 7 7c.3 1.2 2.5 1 5 1zm0 0c2-4 5.5-3.5 5-1-.3 1.2-2.5 1-5 1z"/></svg></span><div><h2>توقيع مجاني</h2><p>بحسابك في Apple، بدون شهادة مدفوعة</p></div></div>
+        <div class="facts"><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>7 أيام وتجدّدها</span><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg>3 تطبيقات بنفس الوقت</span><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>كمبيوتر أول مرة بس</span></div>
+        <ol class="steps-g">
+          <li><div><b>جهّز جوالك</b><p>لازم iOS 15 أو أحدث، وعليه رمز قفل، وواي فاي. نزّل تطبيق LocalDevVPN من App Store.</p></div></li>
+          <li><div><b>ركّب SideStore من الكمبيوتر</b><p>نزّل برنامج iloader على الكمبيوتر، وصّل الجوال بالسلك، سجّل بحساب Apple حقك واختر Install SideStore. الخطوات كاملة في <a href="https://docs.sidestore.io/docs/installation/prerequisites" target="_blank" rel="noopener">دليل SideStore</a>.</p></div></li>
+          <li><div><b>وثّق التطبيق</b><p>الإعدادات ← عام ← إدارة VPN والجهاز ← اختر حسابك واضغط «وثوق». بـ iOS 16 وأحدث شغّل «وضع المطوّر» من الخصوصية والأمان.</p></div></li>
+          <li><div><b>شغّل SideStore</b><p>شغّل LocalDevVPN، افتح SideStore وسجّل بنفس الحساب، وفي My Apps اضغط عدّاد 7 DAYS عشان يجدّد.</p></div></li>
+          <li><div><b>ركّب تطبيقاتك وجدّدها</b><p>من SideStore اضغط + واختر ملف IPA. كل أسبوع جدّد وLocalDevVPN شغّال.</p></div></li>
+        </ol>
+        <p class="note">الحساب المجاني: 3 تطبيقات بنفس الوقت (منها SideStore)، و10 تطبيقات جديدة بالأسبوع. مدار ما يطلب منك كلمة مرور Apple أبدًا.</p>
+        <div class="links"><a class="btn sm" href="https://sidestore.io/" target="_blank" rel="noopener">sidestore.io</a><a class="btn sm" href="https://docs.sidestore.io/docs/installation/install" target="_blank" rel="noopener">دليل التركيب</a><a class="btn sm" href="https://docs.sidestore.io/docs/faq" target="_blank" rel="noopener">الأسئلة</a></div>
+      </article>
+      <article class="guide lux" id="mycert">
+        <div class="guide-h"><span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-4 4 3 3m-6 0 2 2"/></svg></span><div><h2>شهادتك</h2><p>وقّع أي تطبيق بشهادتك أنت</p></div></div>
+        <div class="facts"><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>ترفعها مرة وحدة</span><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>تبقى بجوالك</span><span class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>عدّاد الأيام</span></div>
+        <ol class="steps-g">
+          <li><div><b>وش هي الشهادة؟</b><p>ملفين: <bdi dir="ltr">.p12</bdi> وهو الشهادة مع كلمة مرورها، و <bdi dir="ltr">.mobileprovision</bdi> وهو ملف يحدد أجهزتك.</p></div></li>
+          <li><div><b>من وين أجيبها؟</b><p>من حسابك في برنامج مطوري Apple (<bdi dir="ltr">$99</bdi> بالسنة). من <a href="https://developer.apple.com/account/resources/certificates/list" target="_blank" rel="noopener">developer.apple.com</a> تسوي شهادة، تضيف جهازك، وتنزّل ملف provisioning.</p></div></li>
+          <li><div><b>ارفعها مرة وحدة</b><p>هنا بالتوقيع اختر الملفين واكتب كلمة المرور. تنحفظ مشفّرة على جوالك بس، وما تنرفع لأي مكان.</p></div></li>
+          <li><div><b>وقّع بضغطة</b><p>اختر أي تطبيق من المكتبة أو مصادرك واضغط «توقيع وتثبيت».</p></div></li>
+          <li><div><b>انتبه للعدّاد</b><p>يطلع لك كم يوم باقي على الشهادة. إذا خلصت جدّدها من حسابك.</p></div></li>
+        </ol>
+        <div class="links"><a class="btn sm" href="https://developer.apple.com/programs/" target="_blank" rel="noopener">برنامج المطورين</a><a class="btn sm" href="https://developer.apple.com/account/resources/devices/list" target="_blank" rel="noopener">أجهزتك</a></div>
+      </article>
+    </section>
+  </div></main>
+  <div class="sheet" id="qrSheet" hidden tabindex="-1" role="dialog" aria-modal="true"><div class="grab" aria-hidden="true"><i></i></div><button class="icon-btn x" type="button" aria-label="إغلاق" data-i18n-aria="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="sheet-body qr-body"><h2 data-i18n="sg.qr.t">امسح للتثبيت</h2><p data-i18n="sg.qr.s">افتحه بكاميرا الآيفون</p><div class="qr" id="qrBox"></div></div></div>
+  <nav class="tb" aria-label="التنقل"><a href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg><span data-i18n="nav.lib">المكتبة</span></a><a href="sources.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></svg><span data-i18n="nav.src">المصادر</span></a><a href="signing.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg><span data-i18n="nav.sign">التوقيع</span></a><a href="news.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="14" height="15" rx="2.5"/><path d="M17.5 8.5h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1M7 8.5h7M7 12h7M7 15.5h4"/></svg><span data-i18n="nav.news">الأخبار</span></a><a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i18n="nav.set">الإعدادات</span></a></nav>
   <script src="js/sky.js"></script>
   <script src="js/shell.js"></script>
   <script src="js/config.js"></script>
@@ -149,6 +165,5 @@
   <script src="vendor/fflate/fflate.min.js"></script>
   <script src="js/ipa-icon.js"></script>
   <script src="js/signer.js"></script>
-  <script src="js/sign-ui.js"></script>
 </body>
 </html>

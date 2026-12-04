@@ -456,6 +456,10 @@
       }
       FS().writeFile(assets + '/k.p12', new Uint8Array(job.p12));
       FS().writeFile(assets + '/p.mobileprovision', new Uint8Array(job.prov));
+      if (o.randomBundle && !o.bundleId) {   // PPQ-style: random suffix on the bundle id (zsign carries it into plugins)
+        var bid1 = String(before.CFBundleIdentifier || '');
+        if (bid1) o = Object.assign({}, o, { bundleId: bid1 + '.' + Math.random().toString(36).slice(2, 8) });
+      }
       var ent = '';
       if (o.entitlements) { ent = assets + '/e.plist'; FS().writeFile(ent, new Uint8Array(o.entitlements)); }
       var ret;

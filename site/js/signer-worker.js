@@ -11,9 +11,9 @@ function post(type, data) { self.postMessage(Object.assign({ type: type }, data 
 function err(code, detail) { var e = new Error(detail || code); e.code = code; return e; }
 
 /* ---------- download: direct if the host allows CORS, else the proxy in parallel Range chunks ---------- */
-var CHUNK = 8 * 1024 * 1024, PARALLEL = 5, TRIES = 4, STALL_MS = 30000, SLOW_AFTER_MS = 2500, SLOW_RATIO = 0.3;
+var CHUNK = 8 * 1024 * 1024, PARALLEL = 5, DIRECT_PARALLEL = 4, TRIES = 4, STALL_MS = 30000, SLOW_AFTER_MS = 2500, SLOW_RATIO = 0.3;
 
-function proxyUrl(proxy, url) { return proxy + (proxy.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(url); }
+function proxyUrl(proxy, url, src) { return proxy + (proxy.indexOf('?') < 0 ? '?' : '&') + 'u=' + encodeURIComponent(url) + (src ? '&s=' + encodeURIComponent(src) : ''); }
 function proxyErr(res) {
   if (res.status === 429) return err('rate');
   if (res.status === 413) return err('toobig');
@@ -72,7 +72,7 @@ async function single(res, total, via) {
 }
 
 /* One byte range [a, b] through the proxy, retried (resuming from what already arrived). */
-async function fetchRange(src, a, b, prog, stop) {
+async function fetchRange(src, a, b, prog, stop, direct) {
   var parts = [], have = 0, last = null;
   for (var t = 0; t < TRIES; t++) {
     if (stop.err) throw stop.err;
@@ -80,11 +80,13 @@ async function fetchRange(src, a, b, prog, stop) {
     var ctrl = new AbortController(); stop.ctrls.add(ctrl);
     var before = have;
     try {
-      var res = await fetch(src, { credentials: 'omit', signal: ctrl.signal, headers: { range: 'bytes=' + (a + have) + '-' + b } });
+      var res = await fetch(src, { mode: 'cors', credentials: 'omit', signal: ctrl.signal, headers: { range: 'bytes=' + (a + have) + '-' + b } });
       if (res.status === 429 || res.status === 410 || res.status === 413) throw Object.assign(proxyErr(res), { fatal: true });
       if (res.status !== 206) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', String(res.status)); }
-      var cr = /bytes (\d+)-(\d+)\//.exec(res.headers.get('content-range') || '');
-      if (!cr || Number(cr[1]) !== a + have || Number(cr[2]) !== b) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', 'range'); }
+      var crh = res.headers.get('content-range'), cr = /bytes (\d+)-(\d+)\//.exec(crh || '');
+      // direct CDN hosts often don't expose Content-Range to scripts; then the byte count is the check
+      if (crh || !direct) { if (!cr || Number(cr[1]) !== a + have || Number(cr[2]) !== b) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', 'range'); } }
+      else if (Number(res.headers.get('content-length')) && Number(res.headers.get('content-length')) !== b - a + 1 - have) { try { await res.body.cancel(); } catch (e) {} throw err('fetch', 'range'); }
       await drain(res, prog, ctrl, parts, b - a + 1 - have);
       have = size(parts);
       if (have === b - a + 1) { var out = new Blob(parts); parts.length = 0; return out; }
@@ -100,22 +102,11 @@ async function fetchRange(src, a, b, prog, stop) {
   throw last && last.code ? last : err('net');
 }
 
-async function viaProxy(url, proxy, hint) {
-  var src = proxyUrl(proxy, url), res;
-  try { res = await fetch(src, { credentials: 'omit', headers: { range: 'bytes=0-' + (CHUNK - 1) } }); }
-  catch (e) { throw err('net'); }
-  if (!res.ok) throw proxyErr(res);
-  var m = res.status === 206 && /bytes 0-(\d+)\/(\d+)/.exec(res.headers.get('content-range') || '');
-  if (res.status === 200) return single(res, hint, 'proxy');            // source ignores Range
-  if (!m) {                                                               // size unknown: plain single stream
-    try { await res.body.cancel(); } catch (e) {}
-    try { res = await fetch(src, { credentials: 'omit' }); } catch (e) { throw err('net'); }
-    if (!res.ok) throw proxyErr(res);
-    return single(res, hint, 'proxy');
-  }
-  var total = Number(m[2]);
+/* Parallel Range download: `res` is the open 206 response for bytes 0..CHUNK-1. */
+async function parallel(src, res, total, via, lanesN) {
   if (total > MAX_BYTES) { try { await res.body.cancel(); } catch (e) {} throw err('toobig'); }
-  var prog = new Progress(total, 'proxy'), n = Math.ceil(total / CHUNK), blobs = new Array(n);
+  var direct = via === 'direct';
+  var prog = new Progress(total, via), n = Math.ceil(total / CHUNK), blobs = new Array(n);
   var stop = { err: null, ctrls: new Set() };
   var e0 = Math.min(total, CHUNK) - 1;
   var first = (async function () {
@@ -129,17 +120,17 @@ async function viaProxy(url, proxy, hint) {
     var whole = new Blob(parts);
     parts.length = 0;
     // first chunk cut short (or smaller than asked): fetch the rest of it as a range
-    blobs[0] = got === e0 + 1 ? whole : new Blob([whole, await fetchRange(src, got, e0, prog, stop)]);
+    blobs[0] = got === e0 + 1 ? whole : new Blob([whole, await fetchRange(src, got, e0, prog, stop, direct)]);
   })();
   var next = 1;
   async function lane() {
     while (!stop.err && next < n) {
       var i = next++, a = i * CHUNK, b = Math.min(total, a + CHUNK) - 1;
-      blobs[i] = await fetchRange(src, a, b, prog, stop);
+      blobs[i] = await fetchRange(src, a, b, prog, stop, direct);
     }
   }
   var lanes = [first];
-  for (var k = 0; k < Math.min(PARALLEL - 1, n - 1); k++) lanes.push(lane());
+  for (var k = 0; k < Math.min(lanesN - 1, n - 1); k++) lanes.push(lane());
   try {
     await Promise.all(lanes.map(function (p) {
       return p.catch(function (e) { if (!stop.err) { stop.err = e; stop.ctrls.forEach(function (c) { try { c.abort(); } catch (x) {} }); } throw e; });
@@ -148,25 +139,70 @@ async function viaProxy(url, proxy, hint) {
   var out = new Blob(blobs);
   blobs.length = 0; blobs = null;   // one Blob from here on; no per-chunk copies kept
   if (out.size !== total) throw err('fetch', 'size');
-  post('progress', { phase: 'download', frac: 1, bytes: total, total: total, via: 'proxy' });
+  post('progress', { phase: 'download', frac: 1, bytes: total, total: total, via: via });
   return out;
 }
 
+async function viaProxy(url, proxy, hint, srcUrl) {
+  var src = proxyUrl(proxy, url, srcUrl), res;
+  try { res = await fetch(src, { credentials: 'omit', headers: { range: 'bytes=0-' + (CHUNK - 1) } }); }
+  catch (e) { throw err('net'); }
+  if (!res.ok) throw proxyErr(res);
+  var m = res.status === 206 && /bytes 0-(\d+)\/(\d+)/.exec(res.headers.get('content-range') || '');
+  if (res.status === 200) return single(res, hint, 'proxy');            // source ignores Range
+  if (!m) {                                                               // size unknown: plain single stream
+    try { await res.body.cancel(); } catch (e) {}
+    try { res = await fetch(src, { credentials: 'omit' }); } catch (e) { throw err('net'); }
+    if (!res.ok) throw proxyErr(res);
+    return single(res, hint, 'proxy');
+  }
+  return parallel(src, res, Number(m[2]), 'proxy', PARALLEL);
+}
+
+/* Direct from the host (no Vercel hop) when it sends CORS. Tries a Range request first so
+   big files come down in parallel lanes; falls back to one plain stream. Returns null when
+   the browser may not read the host at all (no CORS). */
+async function viaDirect(url, hint) {
+  var res = null;
+  try { res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow', headers: { range: 'bytes=0-' + (CHUNK - 1) } }); }
+  catch (e) { res = null; }
+  if (res && (res.status === 404 || res.status === 410)) { try { await res.body.cancel(); } catch (e) {} throw err('gone', String(res.status)); }
+  if (res && res.status === 206) {
+    var m = /bytes 0-(\d+)\/(\d+)/.exec(res.headers.get('content-range') || '');
+    var total = m ? Number(m[2]) : 0;
+    if (total > CHUNK) return parallel(url, res, total, 'direct', DIRECT_PARALLEL);
+    if (total && total <= CHUNK) return single(res, total, 'direct');
+    // Content-Range not exposed to scripts: keep this first chunk, stream the rest in one request
+    var len = Number(res.headers.get('content-length')) || 0;
+    var head = await single(res, len, 'direct');
+    if (head.size < CHUNK) return head;
+    var rest;
+    try { rest = await fetch(url, { mode: 'cors', credentials: 'omit', headers: { range: 'bytes=' + CHUNK + '-' } }); } catch (e) { throw err('net'); }
+    if (rest.status === 416) return head;
+    if (rest.status !== 206) { try { await rest.body.cancel(); } catch (e) {} throw err('fetch', 'range'); }
+    var tail = await single(rest, hint ? Math.max(0, hint - CHUNK) : 0, 'direct');
+    return new Blob([head, tail]);
+  }
+  if (res && res.ok) return single(res, hint, 'direct');
+  if (res) { try { await res.body.cancel(); } catch (e) {} }
+  // a Range header can trip a CORS preflight some hosts reject: one plain try before giving up
+  try { res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' }); } catch (e) { return null; }
+  if (res.status === 404 || res.status === 410) { try { await res.body.cancel(); } catch (e) {} throw err('gone', String(res.status)); }
+  if (res.ok) return single(res, hint, 'direct');
+  try { await res.body.cancel(); } catch (e) {}
+  return null;
+}
+
 /* direct: true = host sent CORS last time, false = it did not, undefined = unknown. */
-async function download(url, proxy, hint, direct) {
+async function download(url, proxy, hint, direct, srcUrl) {
   var host = hostOf(url);
   if (direct !== false) {
-    var res = null;
-    try {
-      res = await fetch(url, { mode: 'cors', credentials: 'omit', redirect: 'follow' });
-      if (res.status === 404 || res.status === 410) throw err('gone', String(res.status));
-    } catch (e) { if (e && e.code === 'gone') throw e; res = null; }
-    post('cors', { host: host, ok: !!res });
-    if (res && res.ok) return single(res, hint, 'direct');
-    if (res) { try { await res.body.cancel(); } catch (e) {} }
+    var blob = await viaDirect(url, hint);
+    post('cors', { host: host, ok: !!blob });
+    if (blob) return blob;
   }
   if (!proxy) throw err('cors');
-  return viaProxy(url, proxy, hint);
+  return viaProxy(url, proxy, hint, srcUrl);
 }
 
 self.onmessage = async function (ev) {
@@ -175,7 +211,7 @@ self.onmessage = async function (ev) {
   try {
     var t0 = Date.now();
     var initP = MadarSignCore.init(WASM_URL);
-    var blob = m.file || (m.url ? await download(m.url, m.proxy, m.size, m.direct) : null);
+    var blob = m.file || (m.url ? await download(m.url, m.proxy, m.size, m.direct, m.src) : null);
     if (!blob) throw err('noipa');
     if (blob.size > MAX_BYTES) throw err('toobig');
     await initP;

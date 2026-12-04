@@ -28,8 +28,11 @@ export async function GET(req) {
     await writeJson('catalog-health.json', { v: 1, at: built.built, count: prevCount, urls: pruneHealth(health, built.apps), dropped: dropped.slice(0, 500) }, 0);
     // Guard against a broken source or a network blip wiping the library.
     if (prevCount && apps.length < prevCount * 0.6) return json(409, { error: 'shrink', prevCount, ...report });
-    await writeJson('catalog.json', { ...built, count: apps.length, apps }, 300);
-    await writeJson('catalog-hosts.json', { at: built.built, hosts: hostsOf(apps) }, 300);
+    const { details, ...index } = built;
+    const keep = {}; for (const a of apps) if (details[a.id]) keep[a.id] = details[a.id];
+    await writeJson('catalog.json', { ...index, count: apps.length, apps }, 300);
+    await writeJson('catalog-detail.json', { v: 1, at: built.built, details: keep }, 300);
+    await writeJson('catalog-hosts.json', { at: built.built, hosts: hostsOf(apps, details) }, 300);
     await writeJson('catalog-health.json', { v: 1, at: built.built, count: apps.length, urls: pruneHealth(health, built.apps), dropped: dropped.slice(0, 500) }, 0);
   } catch { return json(502, { error: 'storage', ...report }); }
   return json(200, report);

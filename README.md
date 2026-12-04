@@ -1,6 +1,8 @@
 # مَدار — Madar
 
-IPA library (`site/index.html`) and an in-browser IPA signer (`site/signing.html`).
+IPA library (`site/index.html`), app sources (`sources.html`), an in-browser IPA signer (`signing.html`),
+news (`news.html`) and settings (`settings.html`). Pages are generated from one shell by
+`python3 scripts/build-pages.py` (edit the script, not the HTML). UI strings (AR/EN) live in `site/js/boot.js`.
 Signing runs entirely in the browser (zsign → WebAssembly); certificates never leave the device.
 
 ## Deploy (Vercel Hobby)
@@ -19,5 +21,11 @@ Signing runs entirely in the browser (zsign → WebAssembly); certificates never
   `/api/catalog` serves it (CDN-cached); the site falls back to the bundled `site/catalog-data.js`.
 - Functions run in `fra1` (next to the Blob store; closest Hobby region to the Gulf).
 - Rebuild the bundled fallback: `node scripts/build-catalog.mjs [--src repo.json] [--health h.json]`.
+
+- `/api/catalog?d=NN` serves one of 32 per-app detail shards (about, other builds) from `catalog-detail.json`;
+  the site falls back to `site/data/detail/NN.json`.
+- `/api/source?u=` reads a user-added source JSON when its host sends no CORS (JSON only, https, public hosts, 8 MB, 12 s).
+  `/api/proxy?u=&s=` streams an IPA from a non-catalog host only if that exact URL is listed in source `s`.
+- `/api/news` builds headlines from public RSS feeds (9to5Mac, MacRumors, AppleInsider, iDownloadBlog), CDN-cached 1 h.
 
 Local: `npm i && node scripts/dev-server.mjs`

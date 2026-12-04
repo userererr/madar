@@ -1,11 +1,13 @@
-// GET /api/proxy?u=<https url of a catalog IPA>
+// GET /api/proxy?u=<https url of a catalog IPA>[&s=<https url of a user-added source>]
 // Streams an IPA from a catalog host that does not send CORS headers, so the browser
 // can sign it locally. Not an open proxy: first hop must be a catalog host, every hop
 // must be public HTTPS, size is capped, callers are same-site and rate-limited.
+// With s=, the IPA host is allowed only if that exact IPA URL is listed in the source JSON.
 import { readFileSync } from 'node:fs';
 import { json, env, clientIp, checkOrigin, cors, rateLimit } from './_lib/guard.js';
 import { publicHttps, plausibleHost } from './_lib/net.js';
 import { blobToken, readJson } from './_lib/blob.js';
+import { fetchSourceJson, urlsIn } from './_lib/srcjson.js';
 
 const CATALOG_HOSTS = new Set(JSON.parse(readFileSync(new URL('./_lib/catalog-hosts.json', import.meta.url), 'utf8')));
 const extra = () => env('PROXY_EXTRA_HOSTS', '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -19,6 +21,8 @@ async function liveHosts() {
   if (d && Array.isArray(d.hosts)) live.hosts = new Set(d.hosts.map((h) => String(h).toLowerCase()).filter(plausibleHost).slice(0, 5000));
   return live.hosts;
 }
+
+const hops = new Map(); // first URL -> { at, to } (resolved redirect)
 
 export function OPTIONS(req) {
   const o = checkOrigin(req);
@@ -36,7 +40,13 @@ export async function GET(req) {
   try { url = new URL(raw); } catch { return json(400, { error: 'url' }, h); }
   if (raw.length > 2048) return json(400, { error: 'url' }, h);
   const host = url.hostname.toLowerCase();
-  if (!CATALOG_HOSTS.has(host) && !extra().includes(host) && !(await liveHosts()).has(host)) return json(403, { error: 'host' }, h);
+  if (!CATALOG_HOSTS.has(host) && !extra().includes(host) && !(await liveHosts()).has(host)) {
+    const s = new URL(req.url).searchParams.get('s');
+    if (!s || env('PROXY_SOURCES', '1') !== '1') return json(403, { error: 'host' }, h);
+    let listed = false;
+    try { const set = urlsIn(await fetchSourceJson(s)); listed = set.has(url.href) || set.has(raw); } catch {}
+    if (!listed) return json(403, { error: 'host' }, h);
+  }
   const range = /^bytes=\d{1,15}-\d{0,15}$/.test(req.headers.get('range') || '') ? req.headers.get('range') : null;
   // A download = one request from byte 0 (counted in 'px'). The browser then pulls the rest as
   // bounded Range chunks in parallel; those are counted separately with a higher budget.
@@ -49,6 +59,10 @@ export async function GET(req) {
   } else if (!(await rateLimit('px', clientIp(req), Number(env('RATE_PROXY_PER_HOUR', 20)), 3600))) return json(429, { error: 'rate' }, h);
 
   const max = Number(env('MAX_IPA_BYTES', 2 * 1024 ** 3));
+  // Parallel chunks of one file all hit the same redirect (GitHub release -> signed CDN URL);
+  // reuse the resolved hop for a few minutes so each chunk saves a round trip.
+  const first = url.href, known = hops.get(first);
+  if (known && Date.now() - known.at < 4 * 60 * 1000) url = new URL(known.to);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 25000);
   let res;
@@ -58,6 +72,7 @@ export async function GET(req) {
       res = await fetch(url, { redirect: 'manual', signal: ctrl.signal, headers: { 'user-agent': 'Madar-Signer/1.0', accept: '*/*', ...(range ? { range } : {}) } });
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
         url = new URL(res.headers.get('location'), url);
+        if (url.protocol === 'https:') { if (hops.size > 500) hops.clear(); hops.set(first, { at: Date.now(), to: url.href }); }
         try { await res.body?.cancel(); } catch {}
         continue;
       }
@@ -66,6 +81,7 @@ export async function GET(req) {
   } catch { return json(502, { error: 'upstream' }, h); }
   finally { clearTimeout(timer); }
   if (res && (res.status === 404 || res.status === 410)) { try { await res.body?.cancel(); } catch {} return json(410, { error: 'gone', status: res.status }, h); }
+  if (known && res && (res.status === 401 || res.status === 403)) hops.delete(first);
   if (!res || res.status >= 300) { try { await res?.body?.cancel(); } catch {} return json(502, { error: 'upstream', status: res?.status || 0 }, h); }
   const len = Number(res.headers.get('content-length') || 0);
   if (len > max) { try { await res.body?.cancel(); } catch {} return json(413, { error: 'size', max }, h); }
