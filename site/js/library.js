@@ -5,6 +5,8 @@
   var M = window.Madar, T = M.T, esc = M.esc;
   var $ = function (id) { return document.getElementById(id); };
   var PAGE = 40;
+  /* 3D category art: site/img/categories/<slug>-192|384.webp */
+  var CAT_IMG = { 'الألعاب': 'games', 'تواصل': 'social', 'ترفيه': 'entertainment', 'صور وفيديو': 'photo', 'موسيقى': 'music', 'إنتاجية': 'productivity', 'أدوات': 'utilities', 'صحة ولياقة': 'health', 'تعليم': 'education', 'سفر وملاحة': 'travel', 'تسوق': 'shopping', 'أخرى': 'other' };
   var ORDER = ['الألعاب', 'تواصل', 'ترفيه', 'صور وفيديو', 'موسيقى', 'إنتاجية', 'أدوات', 'صحة ولياقة', 'تعليم', 'سفر وملاحة', 'تسوق', 'أخرى'];
 
   M.Catalog = window.MadarCatalog;
@@ -52,7 +54,8 @@
     var counts = {}; apps.forEach(function (a) { counts[a.category] = (counts[a.category] || 0) + 1; });
     var cats = ORDER.filter(function (c) { return counts[c]; });
     $('cats').innerHTML = cats.map(function (c) {
-      return '<button class="ct lux" type="button" data-cat="' + esc(c) + '"><span class="g">' + M.icon(c) + '</span><span><b>' + esc(T('c.' + c)) + '</b><small>' + M.num(counts[c]) + '</small></span></button>';
+      var f = CAT_IMG[c], img = f ? '<img src="img/categories/' + f + '-192.webp" srcset="img/categories/' + f + '-192.webp 192w, img/categories/' + f + '-384.webp 384w" sizes="46px" width="46" height="46" loading="lazy" decoding="async" alt="' + esc(T('c.' + c)) + '">' : M.icon(c);
+      return '<button class="ct lux" type="button" data-cat="' + esc(c) + '"><span class="g' + (f ? ' im' : '') + '">' + img + '</span><span><b>' + esc(T('c.' + c)) + '</b><small>' + M.num(counts[c]) + '</small></span></button>';
     }).join('');
 
     /* ---------- favorites ---------- */

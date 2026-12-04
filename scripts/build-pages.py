@@ -61,7 +61,7 @@ def page(name, title_key, title_ar, body, scripts, cur, desc=''):
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="مَدار">
+  <meta name="apple-mobile-web-app-title" content="مدار">
   <meta name="format-detection" content="telephone=no">
   <title>مَدار — {title_ar}</title>
   <script src="js/boot.js"></script>
@@ -69,7 +69,13 @@ def page(name, title_key, title_ar, body, scripts, cur, desc=''):
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="preload" href="fonts/plex-arabic-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1179x2556.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1290x2796.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1170x2532.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1125x2436.png">
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-750x1334.png">
+  <link rel="preload" href="fonts/readex-pro-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/alexandria-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="css/app.css">
   <script defer src="/_vercel/insights/script.js"></script>
@@ -227,7 +233,7 @@ sign_body = f'''    <section class="lt"><div><h1 data-i18n="sg.title">التوق
         </details>
 
         <p class="err" id="formErr" role="alert" hidden></p>
-        <button class="btn primary block" id="signBtn" type="button" disabled data-i18n="sg.needIpa">اختر ملف IPA أولًا</button>
+        <button class="btn primary block lg" id="signBtn" type="button" disabled data-i18n="sg.needIpa">اختر ملف IPA أولًا</button>
       </div>
 
       <div id="busy" class="stage" hidden aria-live="polite">
@@ -253,7 +259,7 @@ sign_body = f'''    <section class="lt"><div><h1 data-i18n="sg.title">التوق
         <div class="pg done-pg"><svg class="pg-svg" viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="pgD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0D4"/><stop offset=".5" stop-color="#EEC38D"/><stop offset="1" stop-color="#C98A52"/></linearGradient></defs><rect class="full" x="3" y="3" width="126" height="126" rx="34"/></svg><span id="dApp"></span><span class="ok-dot" aria-hidden="true">{svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', '3')}</span></div>
         <b class="st-name" id="dName"></b>
         <small id="dSub"></small>
-        <a class="btn primary block" id="installBtn" href="#" hidden>{svg(I['down'], '2.2')}<span data-i18n="sg.install">تثبيت</span></a>
+        <a class="btn primary block lg" id="installBtn" href="#" hidden>{svg(I['down'], '2.2')}<span data-i18n="sg.install">تثبيت</span></a>
         <div class="d-row"><a class="btn" id="dlBtn" href="#" download data-i18n="sg.dl">تنزيل IPA</a><button class="btn" id="qrBtn" type="button" hidden>{svg(I['qr'], '2')}<span data-i18n="sg.qr">جهاز آخر</span></button></div>
         <button class="btn block ghost" id="againBtn" type="button" data-i18n="sg.again">توقيع آخر</button>
         <p class="hint" id="dNote"></p>

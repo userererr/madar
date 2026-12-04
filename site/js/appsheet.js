@@ -38,10 +38,100 @@
     location.href = 'signing.html?pick=1';
   }
 
+  /* ---------- translate the description into the UI language (free /api/translate) ---------- */
+  var TR_MAX = 1800;
+  function needsTr(t) {
+    var ar = (t.match(/[\u0600-\u06FF]/g) || []).length, la = (t.match(/[A-Za-z]/g) || []).length;
+    if (ar + la < 12) return false;
+    return M.lang === 'ar' ? ar / (ar + la) < 0.5 : la / (ar + la) < 0.5;
+  }
+  function translateDesc(btn, el, err, orig, more) {
+    var lbl = btn.querySelector('span');
+    if (btn.getAttribute('aria-pressed') === 'true') {
+      el.textContent = orig; btn.setAttribute('aria-pressed', 'false'); lbl.textContent = T('a.tr'); el.removeAttribute('dir'); return;
+    }
+    var q = orig.slice(0, TR_MAX), key = 'madar.tr:' + M.lang + ':' + q.length + ':' + q.slice(0, 40) + q.slice(-40);
+    function show(text) {
+      el.textContent = text + (orig.length > TR_MAX ? '…' : ''); el.setAttribute('dir', 'auto');
+      el.classList.remove('clamp'); if (more) more.hidden = true;
+      btn.setAttribute('aria-pressed', 'true'); lbl.textContent = T('a.orig'); err.hidden = true;
+    }
+    var c = null; try { c = sessionStorage.getItem(key); } catch (e) {}
+    if (c) return show(c);
+    btn.disabled = true; btn.classList.add('busy'); lbl.textContent = T('a.trBusy'); err.hidden = true;
+    fetch('/api/translate?to=' + M.lang + '&q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { if (!d || !d.text) throw new Error('empty'); try { sessionStorage.setItem(key, d.text); } catch (e) {} show(d.text); })
+      .catch(function () { lbl.textContent = T('a.tr'); err.textContent = T('a.trErr'); err.hidden = false; })
+      .then(function () { btn.disabled = false; btn.classList.remove('busy'); });
+  }
+
+  /* ---------- screenshot gallery: only real screenshots ----------
+     1) screenshots carried by the source entry; 2) else Apple's public iTunes lookup by bundle id
+     through /api/appstore (small thumbs in the strip, full size only in the viewer). Hidden when none. */
+  var galCache = {};
+  function storeShots(a) {
+    if (!a.id || !/^[A-Za-z0-9.-]{1,155}$/.test(a.id)) return Promise.resolve([]);
+    if (!galCache[a.id]) galCache[a.id] = fetch('/api/appstore?id=' + encodeURIComponent(a.id) + '&name=' + encodeURIComponent(M.clean(a.name || '')), { credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.json() : { shots: [] }; }).then(function (j) { return (j && j.shots || []).filter(function (x) { return M.safeUrl(x.t) && M.safeUrl(x.f); }); })
+      .catch(function () { delete galCache[a.id]; return []; });
+    return galCache[a.id];
+  }
+  function tiles(list) {
+    var land = list.length && list.every(function (x) { return x.w > x.h; });
+    return '<div class="gal' + (land ? ' land' : '') + '">' + list.map(function (x, i) {
+      return '<button type="button" data-gi="' + i + '" style="aspect-ratio:' + (x.w || 392) + '/' + (x.h || 696) + '" aria-label="' + esc(T('a.shots')) + ' ' + (i + 1) + '"><img src="' + esc(x.t) + '" alt="" loading="lazy" decoding="async"></button>';
+    }).join('') + '</div>';
+  }
+  function galleryHtml(a, own) {
+    var c = galCache[a.id] && galCache[a.id].done;
+    if (own.length) return '<div class="blk gal-blk" id="asGal"><h3>' + esc(T('a.shots')) + '</h3>' + tiles(own.map(function (u) { return { t: u, f: u, w: 392, h: 696 }; })) + '</div>';
+    if (c && !c.length) return '';
+    if (c) return '<div class="blk gal-blk" id="asGal"><h3>' + esc(T('a.shots')) + '</h3>' + tiles(c) + '</div>';
+    if (!a.lib && !a.id) return '';
+    return '<div class="blk gal-blk" id="asGal" aria-busy="true"><h3>' + esc(T('a.shots')) + '</h3><div class="gal sk"><i></i><i></i><i></i></div></div>';
+  }
+  function bindGallery(box, list) {
+    box.querySelectorAll('[data-gi]').forEach(function (b) {
+      b.onclick = function () { viewer(list, +b.dataset.gi); };
+      var im = b.querySelector('img');
+      if (im) im.addEventListener('error', function () { b.remove(); if (!box.querySelector('[data-gi]')) box.remove(); });
+    });
+  }
+  function fillGallery(a, own) {
+    var box = body.querySelector('#asGal');
+    if (!box) return;
+    if (own.length) return bindGallery(box, own.map(function (u) { return { t: u, f: u }; }));
+    var p = storeShots(a);
+    p.then(function (list) {
+      p.done = list;
+      if (cur !== a) return;
+      var bx = body.querySelector('#asGal'); if (!bx) return;
+      if (!list.length) { bx.remove(); return; }
+      if (bx.getAttribute('aria-busy')) { bx.removeAttribute('aria-busy'); bx.querySelector('.gal').outerHTML = tiles(list); }
+      bindGallery(bx, list);
+    });
+  }
+  var vw = null;
+  function viewer(list, i) {
+    if (!vw) {
+      vw = document.createElement('div'); vw.className = 'gview'; vw.setAttribute('role', 'dialog'); vw.setAttribute('aria-modal', 'true');
+      vw.innerHTML = '<button class="icon-btn x" type="button" aria-label="' + esc(T('close')) + '">' + M.icon('x', 2.6) + '</button><div class="gv-track"></div>';
+      document.body.appendChild(vw);
+      vw.querySelector('.x').onclick = function () { vw.hidden = true; };
+      vw.addEventListener('click', function (e) { if (e.target === vw || e.target.classList.contains('gv-track')) vw.hidden = true; });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !vw.hidden) vw.hidden = true; });
+    }
+    var tr = vw.querySelector('.gv-track');
+    tr.innerHTML = list.map(function (x) { return '<div class="gv-item"><img src="' + esc(x.f) + '" alt="" decoding="async"></div>'; }).join('');
+    vw.hidden = false;
+    requestAnimationFrame(function () { var it = tr.children[i]; if (it) it.scrollIntoView({ inline: 'start', block: 'nearest' }); });
+  }
+
   function render(a, d) {
     d = d || {};
     var desc = d.desc || a.desc || '', sub = d.sub || a.sub || '';
-    var shots = (d.shots || a.shots || []).filter(M.safeUrl).slice(0, 8);
+    var own = (d.shots || a.shots || []).map(function (x) { return typeof x === 'string' ? x : x && (x.imageURL || x.url); }).filter(M.safeUrl).slice(0, 6);
     var vers = d.vers || a.vers || [], builds = d.builds || [];
     var fav = M.favs.has(a.k), h = a.id && M.hist.byId()[a.id];
     var html = '<div class="ah">' + M.ico(a.icon, a.name) + '<div style="min-width:0"><h2 id="asName">' + esc(M.clean(a.name)) + '</h2>' +
@@ -52,8 +142,9 @@
     var st = stat('a.version', ver(a.version), 1) + stat('a.size', a.size ? M.size(a.size) : '', 1) + stat('a.ios', a.minOS ? a.minOS + '+' : '', 1) + stat('a.date', a.date ? M.date(a.date, { month: 'short', day: 'numeric' }) : '');
     if (st) html += '<div class="stats">' + st + '</div>';
     if (h) html += '<p class="note">' + esc(T('a.signed')) + ' <bdi dir="ltr">' + esc(ver(h.version)) + '</bdi> · ' + esc(M.date(h.at)) + '</p>';
-    if (desc) html += '<div class="blk"><h3>' + esc(T('a.about')) + '</h3><p class="desc clamp" id="asDesc">' + esc(desc) + '</p><button class="desc-more" id="asMore" type="button" hidden>' + esc(T('a.more')) + '</button></div>';
-    if (shots.length) html += '<div class="blk"><h3>' + esc(T('a.shots')) + '</h3><div class="shots">' + shots.map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy" decoding="async" data-hide>'; }).join('') + '</div></div>';
+    html += galleryHtml(a, own);
+    var trOk = desc && needsTr(desc);
+    if (desc) html += '<div class="blk"><div class="blk-h"><h3>' + esc(T('a.about')) + '</h3>' + (trOk ? '<button class="pill tr" id="asTr" type="button" aria-pressed="false">' + M.icon('globe', 2) + '<span>' + esc(T('a.tr')) + '</span></button>' : '') + '</div><p class="desc clamp" id="asDesc">' + esc(desc) + '</p><p class="tr-err" id="asTrErr" role="status" hidden></p><button class="desc-more" id="asMore" type="button" hidden>' + esc(T('a.more')) + '</button></div>';
     if (builds.length) html += '<div class="blk"><h3>' + esc(T('a.builds')) + '</h3><div class="ilist">' + builds.map(function (b, i) {
       var meta = [ver(b.v) ? '<bdi dir="ltr">' + esc(ver(b.v)) + '</bdi>' : '', b.size ? '<bdi dir="ltr">' + esc(M.size(b.size)) + '</bdi>' : '', b.date ? esc(M.date(b.date)) : ''].filter(Boolean).join(' · ');
       return '<div class="irow">' + M.ico(b.icon || a.icon, b.name || a.name) + '<span class="t"><b>' + esc(M.clean(b.name || a.name)) + '</b><small>' + meta + '</small></span><button class="pill" type="button" data-build="' + i + '">' + esc(T('get')) + '</button></div>';
@@ -68,6 +159,9 @@
     var dEl = body.querySelector('#asDesc'), more = body.querySelector('#asMore');
     if (dEl && more) requestAnimationFrame(function () { if (dEl.scrollHeight > dEl.clientHeight + 2) more.hidden = false; });
     if (more) more.onclick = function () { dEl.classList.remove('clamp'); more.hidden = true; };
+    fillGallery(a, own);
+    var trB = body.querySelector('#asTr');
+    if (trB) trB.onclick = function () { translateDesc(trB, dEl, body.querySelector('#asTrErr'), desc, more); };
     body.querySelector('#asSign').onclick = function (e) {
       if (a.lib && !a.alt) { recordView(a); return; }
       e.preventDefault(); pick(a);

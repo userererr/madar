@@ -29,6 +29,12 @@
     },
     "api/news.js": {
       "maxDuration": 30
+    },
+    "api/translate.js": {
+      "maxDuration": 20
+    },
+    "api/appstore.js": {
+      "maxDuration": 20
     }
   },
   "headers": [
@@ -72,6 +78,19 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
         }
       ]
     }

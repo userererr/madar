@@ -82,6 +82,25 @@
     if (sbar) d.classList.toggle('stuck', y > 2 && sbar.getBoundingClientRect().top <= (sc.getBoundingClientRect().top + parseFloat(getComputedStyle(sc).paddingTop)) + 1);
   }
   if (sc) { sc.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(onScroll); }, { passive: true }); onScroll(); }
+  /* keep each tab's scroll position for this session (restored once its content is tall enough) */
+  if (sc) {
+    var sKey = 'madar.y:' + location.pathname.replace(/index\.html$/, '');
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+    var want = 0; try { want = +sessionStorage.getItem(sKey) || 0; } catch (e) {}
+    if (want > 0 && !/[?#]/.test(location.search + location.hash)) {
+      var tries = 0, done = false;
+      sc.addEventListener('touchstart', function () { done = true; }, { passive: true, once: true });
+      sc.addEventListener('wheel', function () { done = true; }, { passive: true, once: true });
+      (function restore() {
+        if (done) return;
+        if (sc.scrollHeight - sc.clientHeight >= want - 4) { sc.scrollTop = want; onScroll(); return; }
+        if (++tries < 40) setTimeout(restore, 50);
+      })();
+    }
+    addEventListener('pagehide', function () { try { sessionStorage.setItem(sKey, String(Math.round(sc.scrollTop))); } catch (e) {} });
+  }
+  /* service worker: offline app shell only (network-first, see sw.js) */
+  if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
   // iOS ignores user-scalable=no; block pinch on the shell (double-tap zoom is off via touch-action)
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
 

@@ -44,7 +44,7 @@
     'guide.free': ['توقيع مجاني', 'Free signing'], 'guide.free.sub': ['بحساب Apple العادي', 'With a free Apple ID'],
     'guide.cert': ['شهادة المطوّر', 'Developer certificate'], 'guide.cert.sub': ['وقّع بشهادتك أنت', 'Sign with your own'],
     /* app sheet */
-    'a.sign': ['توقيع وتثبيت', 'Sign & Install'], 'a.about': ['عنه', 'About'], 'a.more': ['المزيد', 'More'],
+    'a.sign': ['توقيع وتثبيت', 'Sign & Install'], 'a.about': ['عن التطبيق', 'About'], 'a.tr': ['ترجمة', 'Translate'], 'a.orig': ['النص الأصلي', 'Show original'], 'a.trErr': ['تعذّرت الترجمة، حاول لاحقًا', 'Couldn’t translate, try again later'], 'a.trBusy': ['جارٍ الترجمة…', 'Translating…'], 'a.more': ['المزيد', 'More'],
     'a.shots': ['لقطات', 'Screenshots'], 'a.builds': ['نسخ أخرى', 'Other builds'], 'a.history': ['سجل الإصدارات', 'Version history'],
     'a.info': ['معلومات', 'Information'], 'a.version': ['الإصدار', 'Version'], 'a.size': ['الحجم', 'Size'],
     'a.ios': ['iOS', 'iOS'], 'a.cat': ['القسم', 'Category'], 'a.date': ['التاريخ', 'Updated'], 'a.dev': ['المطوّر', 'Developer'],
