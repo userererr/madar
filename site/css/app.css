@@ -736,3 +736,8 @@ details.older .t b[dir=ltr]{text-align:start}
 .lcard.src-prev{flex-wrap:nowrap}.lcard.src-prev .btn.sm{flex:0 0 auto}
 #addForm .err{margin-top:10px}
 .offline .pill[data-sign]:after{display:none}
+.adv .cell>.t{flex:1 1 auto;min-width:92px}
+.adv .cell>.t small{white-space:normal;line-height:1.3}
+.adv .cell>.t b{white-space:nowrap}
+.field.bare.end{flex:0 1 38%}
+@media(max-width:350px){.field.bare.end{flex-basis:34%}.ah-acts .btn{font-size:13px;padding:0 10px}}
