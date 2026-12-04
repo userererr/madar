@@ -342,7 +342,7 @@ inst_body = f'''    <section class="lt"><div><h1 data-i18n="sg.install">تثبي
 pages = [
     ('index.html', 'lib.title', 'المكتبة', lib_body, ['js/certstore.js', 'js/catalog-load.js', 'js/appsheet.js', 'js/library.js'], 'lib'),
     ('sources.html', 'src.title', 'المصادر', src_body, ['js/sources-core.js', 'js/appsheet.js', 'js/sources.js'], 'src'),
-    ('signing.html', 'sg.title', 'التوقيع', sign_body, ['js/config.js', 'js/plist.js', 'js/certstore.js', 'vendor/vercel-blob/blob-client.js', 'js/catalog-load.js', 'vendor/fflate/fflate.min.js', 'js/ipa-icon.js', 'js/signer.js'], 'sign'),
+    ('signing.html', 'sg.title', 'التوقيع', sign_body, ['js/config.js', 'js/plist.js', 'js/certstore.js', 'js/catalog-load.js', 'vendor/fflate/fflate.min.js', 'js/ipa-icon.js', 'js/signer.js'], 'sign'),
     ('news.html', 'n.title', 'الأخبار', news_body, ['js/news.js'], 'news'),
     ('settings.html', 's.title', 'الإعدادات', set_body, ['js/plist.js', 'js/certstore.js', 'js/catalog-load.js', 'js/settings.js'], 'set'),
     ('install.html', 'sg.install', 'تثبيت', inst_body, ['js/install.js'], ''),
