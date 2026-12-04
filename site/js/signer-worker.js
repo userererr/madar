@@ -2,7 +2,7 @@
    zsign (WebAssembly) using the user's certificate, return the signed IPA as a Blob.
    The certificate only exists in this worker's memory and is dropped with it. */
 'use strict';
-importScripts('../vendor/fflate/fflate.min.js', '../vendor/zsign/zsign-wasm.js', 'plist.js', 'sign-core.js');
+importScripts('../vendor/fflate/fflate.min.js', '../vendor/zsign/zsign-wasm.js', 'plist.js', 'ipa-check.js', 'sign-core.js');
 
 var WASM_URL = new URL('../vendor/zsign/zsign-wasm.wasm', self.location.href).href;
 var MAX_BYTES = 2 * 1024 * 1024 * 1024;
@@ -215,7 +215,7 @@ self.onmessage = async function (ev) {
     if (!blob) throw err('noipa');
     if (blob.size > MAX_BYTES) throw err('toobig');
     await initP;
-    var job = { blob: blob, p12: m.p12, prov: m.prov, password: m.password || '', options: m.options || {} };
+    var job = { blob: blob, p12: m.p12, prov: m.prov, password: m.password || '', options: m.options || {}, expect: m.expect || null, onCheck: function (r) { post('check', { r: r }); } };
     m.p12 = m.prov = m.password = m.file = null; blob = null;
     var res = await MadarSignCore.signIpa(job, function (phase, frac) { post('progress', { phase: phase, frac: frac }); });
     job = null;

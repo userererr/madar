@@ -15,10 +15,12 @@
   function save() { M.setJson(KEY, srcs.map(function (s) { return { url: s.url, name: s.name, icon: s.icon, count: s.count }; })); }
 
   function load(url) {
-    var get = function (u, cors) { return fetch(u, { mode: cors ? 'cors' : 'same-origin', credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); }); };
+    var get = function (u, cors) { return fetch(u, { mode: cors ? 'cors' : 'same-origin', credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.text(); }); };
     return get(url, true).catch(function () { return get('/api/source?u=' + encodeURIComponent(url), false); })
-      .then(function (j) { return S.parse(j, url); });
+      .catch(function () { throw new Error('http'); })
+      .then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { throw new Error('json'); } var r; try { r = S.parse(j, url); } catch (e) { throw new Error('json'); } if (!r.apps.length) throw new Error('empty'); return r; });
   }
+  function errText(e) { var c = e && e.message; return T(c === 'json' ? 'src.badjson' : c === 'empty' ? 'src.empty' : 'src.http'); }
   function norm(u) {
     u = String(u || '').trim(); if (!u) return '';
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
@@ -83,17 +85,28 @@
       return r;
     }, function () { data[s.url] = { err: 1 }; renderSources(); });
   }
-  function add(raw, openId) {
-    var url = norm(raw);
+  /* add by link: validate → preview (name + app count) → confirm. One-tap sources skip the preview. */
+  var pending = null;
+  function commit(url, r, openId) {
+    var s = { url: url, name: r.name, icon: r.icon, count: r.apps.length };
+    srcs.unshift(s); data[url] = { apps: r.apps }; save(); $('url').value = ''; pending = null; preview(null); renderSources();
+    if (openId) { var a = r.apps.filter(function (x) { return x.id === openId; })[0]; if (a) M.openApp(a, false); }
+  }
+  function preview(p) {
+    var box = $('srcPrev'); box.hidden = !p; if (!p) { box.innerHTML = ''; return; }
+    box.innerHTML = M.ico(p.r.icon, p.r.name, 'lic') + '<span class="lt2"><b>' + esc(p.r.name) + '</b><small>' + M.num(p.r.apps.length) + ' ' + esc(T('lib.apps')) + ' · <bdi dir="ltr">' + esc(S.hostOf(p.url)) + '</bdi></small></span><button class="btn primary sm" type="button" id="srcOk">' + esc(T('src.confirm')) + '</button>';
+    $('srcOk').onclick = function () { if (pending) commit(pending.url, pending.r, pending.openId); };
+  }
+  function add(raw, openId, direct) {
+    var url = norm(raw); preview(null); pending = null;
     if (!url) { showErr(T('src.bad')); return; }
     if (srcs.some(function (s) { return s.url === url; })) { showErr(T('src.dup')); return; }
     showErr('');
-    var btn = $('addBtn'); btn.disabled = true;
+    var btn = $('addBtn'), lbl = btn.querySelector('span'); btn.disabled = true; lbl.textContent = T('src.checking');
     load(url).then(function (r) {
-      var s = { url: url, name: r.name, icon: r.icon, count: r.apps.length };
-      srcs.unshift(s); data[url] = { apps: r.apps }; save(); $('url').value = ''; renderSources();
-      if (openId) { var a = r.apps.filter(function (x) { return x.id === openId; })[0]; if (a) M.openApp(a, false); }
-    }, function () { showErr(T('src.fail')); }).then(function () { btn.disabled = false; });
+      if (direct) return commit(url, r, openId);
+      pending = { url: url, r: r, openId: openId }; preview(pending);
+    }, function (e) { showErr(errText(e)); }).then(function () { btn.disabled = false; lbl.textContent = T('src.check'); });
   }
   function showErr(t) { $('err').hidden = !t; $('err').textContent = t || ''; }
 
@@ -103,7 +116,8 @@
     var s = srcs.splice(Number(b.dataset.rm), 1)[0]; if (s) delete data[s.url];
     save(); renderSources();
   });
-  $('sug').addEventListener('click', function (e) { var b = e.target.closest('[data-add]'); if (b) add(b.dataset.add); });
+  $('sug').addEventListener('click', function (e) { var b = e.target.closest('[data-add]'); if (b) add(b.dataset.add, null, true); });
+  $('url').addEventListener('input', function () { if (pending) { pending = null; preview(null); } showErr(''); });
   $('chips').addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (!b) return; active = b.dataset.s; renderChips(); renderList(); });
   var t; $('q').addEventListener('input', function () { clearTimeout(t); t = setTimeout(renderList, 120); });
   $('list').addEventListener('click', function (e) {
@@ -117,7 +131,7 @@
     var p = new URLSearchParams(location.search), addU = p.get('add'), app = p.get('app');
     if (addU) {
       var u = norm(addU), have = srcs.some(function (s) { return s.url === u; });
-      if (!have) add(addU, app);
+      if (!have) add(addU, app, true);
       else if (app && data[u] && data[u].apps) { var a = data[u].apps.filter(function (x) { return x.id === app; })[0]; if (a) M.openApp(a, false); }
     }
   });

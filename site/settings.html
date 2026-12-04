@@ -50,13 +50,14 @@
         <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="t"><b data-i18n="s.defSave">حفظ الشهادة افتراضيًا</b></span><input type="checkbox" id="defSave"><i class="sw"></i></label>
         <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/></svg></span><span class="t"><b data-i18n="s.defRand">معرّف عشوائي افتراضيًا</b></span><input type="checkbox" id="defRand"><i class="sw"></i></label>
       </div>
+      <div class="g-h" data-i18n="s.alerts">التنبيهات</div>
+      <div class="group">
+        <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span class="t"><b data-i18n="s.notify">تنبيه تحديثات المفضلة</b><small id="pushSub" data-i18n="s.notify.sub">إشعار لما يتحدث تطبيق بالمفضلة</small></span><input type="checkbox" id="pushT"><i class="sw"></i></label>
+      </div>
       <div class="g-h" data-i18n="s.cert">الشهادة</div>
       <div class="group">
         <div class="cell"><span class="tile gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></span><span class="t"><b id="certName">…</b><small id="certSub"></small></span><button class="btn sm danger-btn" id="certDel" type="button" hidden data-i18n="sg.remove">حذف</button><a class="pill" id="certAdd" href="signing.html#card" hidden data-i18n="s.addCert">إضافة</a></div>
       </div>
-      <div class="g-h" data-i18n="s.history">سجل التثبيت</div>
-      <div class="group" id="hist" hidden></div>
-      <div class="group" id="histEmpty"><div class="cell muted" data-i18n="s.noHistory">لا يوجد سجل بعد</div></div>
       <div class="g-h" data-i18n="s.data">البيانات</div>
       <div class="group">
         <button class="cell" type="button" id="clrRecent"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5M12 8v4l2.5 2"/></svg></span><span class="t"><b data-i18n="s.clrRecent">مسح آخر التطبيقات</b></span></button>

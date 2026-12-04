@@ -38,8 +38,9 @@
   <main class="scroller" id="scroller"><div class="wrap">
     <section class="lt"><div><h1 data-i18n="src.title">المصادر</h1><p class="sub" data-i18n="src.formats">AltStore · ESign · Scarlet · Feather</p></div></section>
     <div class="narrow-in">
-      <form class="card lux" id="addForm" autocomplete="off">
-        <div class="add-row"><input class="field" id="url" type="url" inputmode="url" dir="ltr" placeholder="https://…/repo.json" data-i18n-aria="src.url" aria-label="رابط المصدر" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="btn primary sm" id="addBtn" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="src.add">إضافة</span></button></div>
+      <form class="card lux" id="addForm" autocomplete="off"><div class="g-h" style="margin:2px 4px 8px" data-i18n="src.addT">إضافة مصدر برابط</div>
+        <div class="add-row"><input class="field" id="url" type="url" inputmode="url" dir="ltr" placeholder="https://…/repo.json" data-i18n-aria="src.url" aria-label="رابط المصدر" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="btn primary sm" id="addBtn" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-i18n="src.check">تحقق</span></button></div>
+        <div class="lcard src-prev" id="srcPrev" hidden></div>
         <p class="err" id="err" role="alert" hidden></p>
       </form>
       <p class="empty" id="none" data-i18n="src.none" hidden>أضف رابط مصدر لتبدأ</p>

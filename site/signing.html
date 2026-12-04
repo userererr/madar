@@ -67,26 +67,32 @@
           <label class="check"><input type="checkbox" id="saveCert" checked><span data-i18n="sg.save">احفظ الشهادة على هذا الجهاز فقط</span></label>
         </div>
 
-        <div class="group" style="margin-top:14px"><label class="cell tg"><span class="t"><b data-i18n="sg.clone">نسخة ثانية</b><small data-i18n="sg.clone.sub">ثبّته بجنب الأصلي</small></span><input type="checkbox" id="tClone"><i class="sw"></i></label></div>
-
         <details class="adv group" id="adv">
           <summary class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="t"><b data-i18n="sg.adv">خيارات متقدمة</b></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <div class="adv-body">
-            <div class="grid2">
-              <label class="f"><span>Bundle ID</span><input class="field" id="oBundle" dir="ltr" placeholder="com.example.app" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
-              <label class="f"><span data-i18n="sg.name">اسم التطبيق</span><input class="field" id="oName" data-i18n-ph="sg.opt" placeholder="اختياري" autocomplete="off"></label>
-              <label class="f"><span data-i18n="sg.ver">الإصدار</span><input class="field" id="oVersion" dir="ltr" placeholder="1.0" autocomplete="off"></label>
-              <label class="f"><span data-i18n="sg.minos">أقل iOS</span><input class="field" id="oMinOS" dir="ltr" placeholder="14.0" inputmode="decimal" autocomplete="off"></label>
+            <div class="group">
+              <label class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg></span><span class="t"><b data-i18n="sg.name"></b><small data-i18n="sg.name.sub"></small></span><input class="field bare end" id="oName" placeholder="اختياري" autocomplete="off" spellcheck="false" autocapitalize="off" data-i18n-ph="sg.opt"></label>
+              <div class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/></svg></span><span class="t"><b data-i18n="sg.icon"></b><small data-i18n="sg.icon.sub"></small></span><span class="icn-prev" id="oIconPrev" hidden></span><button class="icon-btn icn-x" type="button" id="oIconClr" hidden aria-label="حذف" data-i18n-aria="sg.remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><label class="pill icn-pick"><input type="file" id="oIcon" accept="image/png,image/jpeg,image/webp" hidden><span data-i18n="sg.icon.pick">اختيار</span></label></div>
+              <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span><span class="t"><b data-i18n="sg.clone"></b><small data-i18n="sg.clone.sub"></small></span><input type="checkbox" id="tClone"><i class="sw"></i></label>
+              <div class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span><span class="t"><b data-i18n="sg.check"></b><small data-i18n="sg.check.sub"></small></span></div>
             </div>
-            <label class="f"><span>Entitlements</span><span class="file-btn"><input type="file" id="oEnt" accept=".plist,.xml,.entitlements"><span id="oEntName" data-i18n="sg.ent">اختر ملف plist</span></span></label>
-            <div class="group" style="margin-top:12px">
-              <label class="cell tg"><span class="t"><b data-i18n="sg.rand">معرّف عشوائي</b><small data-i18n="sg.rand.sub">يضيف لاحقة عشوائية</small></span><input type="checkbox" id="tRand"><i class="sw"></i></label>
-              <label class="cell tg"><span class="t"><b data-i18n="sg.ext">حذف الإضافات</b><small data-i18n="sg.ext.sub">PlugIns و Extensions</small></span><input type="checkbox" id="tExt"><i class="sw"></i></label>
-              <label class="cell tg"><span class="t"><b data-i18n="sg.watch">حذف تطبيق الساعة</b><small data-i18n="sg.watch.sub">Watch</small></span><input type="checkbox" id="tWatch"><i class="sw"></i></label>
-              <label class="cell tg"><span class="t"><b data-i18n="sg.dev">حذف قيد الأجهزة</b><small data-i18n="sg.dev.sub">UISupportedDevices</small></span><input type="checkbox" id="tDevices"><i class="sw"></i></label>
-              <label class="cell tg"><span class="t"><b data-i18n="sg.files">تطبيق الملفات</b><small data-i18n="sg.files.sub">مشاركة الملفات</small></span><input type="checkbox" id="tFiles"><i class="sw"></i></label>
-              <label class="cell tg"><span class="t"><b data-i18n="sg.sha">SHA256 فقط</b><small data-i18n="sg.sha.sub">توقيع SHA256 فقط</small></span><input type="checkbox" id="tSha"><i class="sw"></i></label>
-            </div>
+            <details class="adv-more">
+              <summary><span data-i18n="sg.more">المزيد</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+              <div class="group">
+                <label class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.5 1.5 0 0 1 0 2.1l-6 6a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.5"/></svg></span><span class="t"><b data-i18n="sg.bundle"></b><small data-i18n="sg.bundle.sub"></small></span><input class="field bare end" id="oBundle" placeholder="com.example.app" autocomplete="off" spellcheck="false" autocapitalize="off" dir="ltr"></label>
+                <label class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/></svg></span><span class="t"><b data-i18n="sg.ver"></b><small data-i18n="sg.ver.sub"></small></span><input class="field bare end" id="oVersion" placeholder="1.0" autocomplete="off" spellcheck="false" autocapitalize="off" dir="ltr"></label>
+                <label class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><span class="t"><b data-i18n="sg.minos"></b><small data-i18n="sg.minos.sub"></small></span><input class="field bare end" id="oMinOS" placeholder="14.0" autocomplete="off" spellcheck="false" autocapitalize="off" dir="ltr" inputmode="decimal"></label>
+                <label class="cell"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="t"><b data-i18n="sg.ent.t"></b><small id="oEntName" data-i18n="sg.ent">اختر ملف plist</small></span><span class="pill"><input type="file" id="oEnt" accept=".plist,.xml,.entitlements" hidden><span data-i18n="sg.icon.pick">اختيار</span></span></label>
+              </div>
+              <div class="group">
+                <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/></svg></span><span class="t"><b data-i18n="sg.rand"></b><small data-i18n="sg.rand.sub"></small></span><input type="checkbox" id="tRand"><i class="sw"></i></label>
+                <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.5a2 2 0 1 1 4 0V6h3a1 1 0 0 1 1 1v3h-1.5a2 2 0 1 0 0 4H18v3a1 1 0 0 1-1 1h-3v-1.5a2 2 0 1 0-4 0V18H7a1 1 0 0 1-1-1v-3h1.5a2 2 0 1 0 0-4H6V7a1 1 0 0 1 1-1h3z"/></svg></span><span class="t"><b data-i18n="sg.ext"></b><small data-i18n="sg.ext.sub"></small></span><input type="checkbox" id="tExt"><i class="sw"></i></label>
+                <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="M9 6.5 9.5 3h5l.5 3.5M9 17.5l.5 3.5h5l.5-3.5"/></svg></span><span class="t"><b data-i18n="sg.watch"></b><small data-i18n="sg.watch.sub"></small></span><input type="checkbox" id="tWatch"><i class="sw"></i></label>
+                <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="10" rx="2"/><rect x="15" y="9" width="6" height="11" rx="1.5"/><path d="M6 19h6"/></svg></span><span class="t"><b data-i18n="sg.dev"></b><small data-i18n="sg.dev.sub"></small></span><input type="checkbox" id="tDevices"><i class="sw"></i></label>
+                <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span><span class="t"><b data-i18n="sg.files"></b><small data-i18n="sg.files.sub"></small></span><input type="checkbox" id="tFiles"><i class="sw"></i></label>
+                <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.3v5.2c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9V6.3z"/></svg></span><span class="t"><b data-i18n="sg.sha"></b><small data-i18n="sg.sha.sub"></small></span><input type="checkbox" id="tSha"><i class="sw"></i></label>
+              </div>
+            </details>
           </div>
         </details>
 
@@ -100,6 +106,7 @@
             <rect class="trk" x="3" y="3" width="126" height="126" rx="34"/><path class="val" id="pgRing" d="M66 3H95A34 34 0 0 1 129 37V95A34 34 0 0 1 95 129H37A34 34 0 0 1 3 95V37A34 34 0 0 1 37 3Z" pathLength="100"/></svg>
           <span id="bApp"></span>
         </div>
+        <span class="rq" id="bQueue" hidden></span>
         <b class="st-name" id="bName"></b>
         <div class="pg-pct" dir="ltr"><span id="bPct">0</span><small>%</small></div>
         <div class="pg-meta"><span id="bPhase"></span><span class="pg-speed" id="bSpeed" dir="ltr"></span></div>
@@ -110,6 +117,7 @@
           <li data-s="pack"><i></i><span data-i18n="st.pack">تجهيز</span></li>
           <li data-s="upload"><i></i><span data-i18n="st.upload">رفع</span></li>
         </ol>
+        <div class="ckc" id="ckBusy" hidden></div>
         <button class="btn block" id="cancelBtn" type="button" data-i18n="sg.cancel">إلغاء</button>
       </div>
 
@@ -117,8 +125,10 @@
         <div class="pg done-pg"><svg class="pg-svg" viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="pgD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0D4"/><stop offset=".5" stop-color="#EEC38D"/><stop offset="1" stop-color="#C98A52"/></linearGradient></defs><rect class="full" x="3" y="3" width="126" height="126" rx="34"/></svg><span id="dApp"></span><span class="ok-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></div>
         <b class="st-name" id="dName"></b>
         <small id="dSub"></small>
+        <div class="ckc" id="ckDone" hidden></div>
         <a class="btn primary block lg" id="installBtn" href="#" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span data-i18n="sg.install">تثبيت</span></a>
         <div class="d-row"><a class="btn" id="dlBtn" href="#" download data-i18n="sg.dl">تنزيل IPA</a><button class="btn" id="qrBtn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.5"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.5"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM18 14h2.5M14 18v2.5"/></svg><span data-i18n="sg.qr">جهاز آخر</span></button></div>
+        <button class="btn block" id="nextBtn" type="button" hidden></button>
         <button class="btn block ghost" id="againBtn" type="button" data-i18n="sg.again">توقيع آخر</button>
         <p class="hint" id="dNote"></p>
       </div>

@@ -131,6 +131,54 @@
     state.ent = this.files[0] || null;
     $('oEntName').textContent = state.ent ? state.ent.name : T('sg.ent');
   });
+  /* ---------- new icon: square-cropped and resized on the device to the iOS icon sizes ---------- */
+  var ICONS = [['MadarIcon60x60@2x.png', 120], ['MadarIcon60x60@3x.png', 180], ['MadarIcon76x76@2x~ipad.png', 152], ['MadarIcon83.5x83.5@2x~ipad.png', 167]];
+  state.iconFiles = null;
+  function iconPreview(url) {
+    var pv = $('oIconPrev'); pv.hidden = !url; $('oIconClr').hidden = !url;
+    pv.innerHTML = url ? '<img src="' + esc(url) + '" alt="">' : '';
+  }
+  async function makeIcons(file) {
+    var bmp = await createImageBitmap(file);
+    var side = Math.min(bmp.width, bmp.height); if (side < 60) throw code('icon');
+    var sx = (bmp.width - side) / 2, sy = (bmp.height - side) / 2, files = {}, prev = '';
+    for (var i = 0; i < ICONS.length; i++) {
+      var n = ICONS[i][1], c = document.createElement('canvas'); c.width = c.height = n;
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n);   // iOS icons have no transparency
+      g.imageSmoothingQuality = 'high'; g.drawImage(bmp, sx, sy, side, side, 0, 0, n, n);
+      var b = await new Promise(function (r) { c.toBlob(r, 'image/png'); });
+      if (!b) throw code('icon');
+      files[ICONS[i][0]] = await b.arrayBuffer();
+      if (n === 120) prev = URL.createObjectURL(b);
+    }
+    if (bmp.close) bmp.close();
+    return { files: files, preview: prev };
+  }
+  $('oIcon').addEventListener('change', async function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { showErr(T('e.icon')); this.value = ''; return; }
+    try { var r = await makeIcons(f); state.iconFiles = r.files; iconPreview(r.preview); showErr(''); }
+    catch (e) { state.iconFiles = null; iconPreview(''); showErr(T('e.icon')); }
+    this.value = '';
+  });
+  $('oIconClr').addEventListener('click', function () { state.iconFiles = null; iconPreview(''); });
+
+  /* ---------- quick file check card (from the signer worker, before signing) ---------- */
+  function checkHtml(r) {
+    var items = [];
+    if (r.encrypted) items.push(['w', T('ck.enc')]);
+    if (r.mismatch) items.push(['w', T('ck.mis', { n: r.mismatch })]);
+    if (r.ents.length) items.push(['w', T('ck.ent') + ' <code>' + r.ents.slice(0, 3).map(esc).join(', ') + '</code>']);
+    if (r.tweaks.length) items.push(['', T('ck.tweak') + ' <code>' + r.tweaks.slice(0, 5).map(esc).join(', ') + '</code>']);
+    if (!items.length) items.push(['', T('ck.clean')]);
+    return '<div class="ck-h"><span class="ck-id"><b>' + esc(r.name || '—') + '</b><small>' + esc(r.bundleId) + (r.version ? ' · ' + esc(r.version) : '') + '</small></span><span class="ck-b">' + esc(T(r.level === 'ok' ? 'ck.ok' : 'ck.warn')) + '</span></div>' +
+      '<ul>' + items.map(function (x) { return '<li class="' + x[0] + '">' + x[1] + '</li>'; }).join('') + '</ul><p class="ck-n">' + esc(T('ck.note')) + '</p>';
+  }
+  function showCheck(r) {
+    state.check = r;
+    ['ckBusy', 'ckDone'].forEach(function (id) { var el = $(id); if (!r) { el.hidden = true; el.innerHTML = ''; return; } el.className = 'ckc ' + r.level; el.innerHTML = checkHtml(r); el.hidden = false; });
+  }
+
   async function readOptions() {
     var o = {}, v;
     v = $('oBundle').value.trim(); if (v) { if (!/^[A-Za-z0-9.-]{1,155}$/.test(v)) throw code('input'); o.bundleId = v; }
@@ -141,6 +189,7 @@
     o.removeExtensions = $('tExt').checked; o.removeWatch = $('tWatch').checked;
     o.removeSupportedDevices = $('tDevices').checked; o.fileSharing = $('tFiles').checked; o.sha256Only = $('tSha').checked;
     o.clone = $('tClone').checked; o.randomBundle = $('tRand').checked;
+    if (state.iconFiles) o.icon = { files: state.iconFiles };
     return o;
   }
   function code(c) { var e = new Error(c); e.code = c; return e; }
@@ -243,8 +292,9 @@
     w.onmessage = async function (ev) {
       var m = ev.data;
       if (m.type === 'cors') { corsSet(m.host, m.ok); return; }
+      if (m.type === 'check') { showCheck(m.r); return; }
       if (m.type === 'progress') progress(m.phase, m.frac, m.bytes, m.total);
-      else if (m.type === 'error') { stopWorker(); view('form'); showErr(msg(m.code)); }
+      else if (m.type === 'error') { stopWorker(); if (renewFail(msg(m.code))) return; view('form'); showErr(msg(m.code)); }
       else if (m.type === 'done') {
         stopWorker();
         if (firstSave) { try { showSaved(await MadarCerts.save(cert)); } catch (e) {} }
@@ -252,8 +302,10 @@
         await finish(m.blob, m.meta);
       }
     };
-    w.onerror = function () { stopWorker(); view('form'); showErr(msg('memory')); };
-    var job = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: FILES + '/proxy' };
+    w.onerror = function () { stopWorker(); if (renewFail(msg('memory'))) return; view('form'); showErr(msg('memory')); };
+    try { state.certInfo = state.saved || MadarCerts.describe(cert.prov); } catch (e) { state.certInfo = null; }
+    showCheck(null);
+    var job = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: FILES + '/proxy', expect: a && a.id ? { id: a.id, name: M.clean(a.name) } : null };
     if (state.ipa) job.file = state.ipa;
     else { job.url = a.url; job.size = a.size || 0; job.direct = corsGet(a.url); if (!a.lib && a.src) job.src = a.src; }
     w.postMessage(job);
@@ -296,7 +348,9 @@
   async function finish(blob, meta) {
     var a = state.app;
     if (a) addRecent(a);
-    M.hist.add({ id: a && a.lib ? String(a.id) : '', name: (a && a.name) || meta.name, icon: a ? safeUrl(a.icon || '') : '', version: (a && a.lib && a.version) || meta.version, bundle: meta.bundleId, at: Date.now() });
+    var ci = state.certInfo || {};
+    M.hist.add({ id: a && a.lib ? String(a.id) : '', name: (a && a.name) || meta.name, icon: a ? safeUrl(a.icon || '') : '', version: (a && a.lib && a.version) || meta.version, bundle: meta.bundleId, at: Date.now(),
+      exp: ci.expires || '', cert: ci.expires ? (ci.teamId || ci.team || '') + '|' + ci.expires : '', lib: !!(a && a.lib), url: a && !a.lib && safeUrl(a.url) ? a.url : '', src: (a && a.src) || '', srcName: (a && a.srcName) || '' });
     if (state.url) URL.revokeObjectURL(state.url);
     state.url = URL.createObjectURL(blob);
     var fname = (meta.name || 'app').replace(/[^\w\u0600-\u06FF.-]+/g, '_').slice(0, 60) + '-signed.ipa';
@@ -331,8 +385,37 @@
       $('dNote').textContent = e.code === 'off' ? T('e.off') : msg(e.code || 'upload') + ' · ' + T('e.dlInstead');
     }
     await new Promise(function (r) { setTimeout(r, 450); });   // let the last step tick in
+    renewDone(true, '');
     view('done');
   }
+
+  /* ---------- renew queue (from «مكتبتي»): re-sign each app with the current certificate, same bundle id ---------- */
+  var RQ = 'madar.renew';
+  function rq() { try { return JSON.parse(sessionStorage.getItem(RQ) || 'null'); } catch (e) { return null; } }
+  function rqSave(q) { try { if (q) sessionStorage.setItem(RQ, JSON.stringify(q)); else sessionStorage.removeItem(RQ); } catch (e) {} }
+  function rqLabel(q) { return T('my.of', { i: q.i + 1, n: q.q.length }); }
+  async function renewRun() {
+    var q = rq(); if (!q || q.i >= q.q.length) { rqSave(null); $('bQueue').hidden = true; return false; }
+    var it = q.q[q.i], a = null;
+    if (it.lib && it.id) a = await loadCatalogApp(it.id);
+    else if (safeUrl(it.url)) a = { id: it.id, name: it.name, icon: it.icon, url: it.url, src: it.src, srcName: it.srcName, lib: false };
+    $('bQueue').textContent = rqLabel(q); $('bQueue').hidden = false;
+    if (!a || !safeUrl(a.url)) { renewSkip(T('e.gone')); return true; }
+    state.ipa = null; state.app = a; showSource();
+    $('oBundle').value = it.bundle || '';            // same bundle id, so the app's data stays
+    $('tClone').checked = false; $('tRand').checked = false;
+    if (!state.saved) { view('form'); showErr(T('my.need')); return true; }
+    start(); return true;
+  }
+  function renewNextBtn(q) {
+    var more = q && q.i + 1 < q.q.length, b = $('nextBtn');
+    b.hidden = !q; if (!q) return;
+    b.textContent = more ? T('my.next') + ' · ' + T('my.of', { i: q.i + 2, n: q.q.length }) : T('my.done');
+    b.onclick = function () { var x = rq(); if (!x) return; x.i++; rqSave(x); if (x.i < x.q.length) renewRun(); else { rqSave(null); b.hidden = true; $('bQueue').hidden = true; location.href = './'; } };
+  }
+  function renewDone(ok, why) { var q = rq(); if (!q) return; q.res = q.res || []; q.res[q.i] = ok ? 'ok' : why; rqSave(q); renewNextBtn(q); $('dNote').textContent = ok ? $('dNote').textContent : why; }
+  function renewSkip(why) { var q = rq(); if (!q) return; M.toast(T('my.failed', { r: why })); q.res = q.res || []; q.res[q.i] = why; q.i++; rqSave(q); if (q.i < q.q.length) setTimeout(renewRun, 900); else { rqSave(null); view('form'); $('bQueue').hidden = true; } }
+  function renewFail(why) { if (!rq()) return false; renewSkip(why); return true; }
 
   /* ---------- QR: install on another device ---------- */
   var qrSheet = M.sheet($('qrSheet'));
@@ -365,6 +448,7 @@
   (async function () {
     try { showSaved(await MadarCerts.info()); } catch (e) { showSaved(null); }
     var p = new URLSearchParams(location.search), id = p.get('app');
+    if (p.get('renew') && rq()) { renderRecent(); refresh(); renewRun(); return; }
     if (p.get('pick')) {
       var x = null; try { x = JSON.parse(sessionStorage.getItem('madar.pick') || 'null'); } catch (e) {}
       if (x && safeUrl(x.url)) { state.app = { id: x.id, name: x.name, icon: x.icon, url: x.url, size: x.size, version: x.version, src: x.src, srcName: x.srcName, lib: !!x.lib && !x.src }; showSource(); }

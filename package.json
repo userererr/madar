@@ -10,6 +10,7 @@
     "test:sign": "node scripts/sign-test.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0"
+    "@vercel/blob": "^2.9.0",
+    "web-push": "^3.6.7"
   }
 }

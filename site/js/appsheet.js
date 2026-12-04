@@ -141,17 +141,45 @@
     return out.slice(0, 10);
   }
 
+  /* ---------- developer: all library apps by the same developer (case/space-insensitive) ---------- */
+  function devKey(v) { return String(v || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function devApps(a) {
+    var L = M.libApps, k = devKey(a.developer); if (!L || !k) return [];
+    return L.filter(function (x) { return devKey(x.developer) === k; });
+  }
+  function renderDev(a, list) {
+    body.innerHTML = '<div class="dvh"><button class="icon-btn" type="button" id="dvBack" aria-label="' + esc(T('a.back')) + '">' + M.icon('chev', 2.2) + '</button><div style="min-width:0"><h2 id="asName">' + esc(a.developer) + '</h2><small>' + M.num(list.length) + ' ' + esc(T('lib.apps')) + '</small></div></div>' +
+      '<div class="ilist dvl">' + list.map(function (x, i) {
+        var v = ver(x.version);
+        return '<div class="irow" role="button" tabindex="0" data-dv="' + i + '">' + M.ico(x.icon, x.name) + '<span class="t"><b>' + esc(M.clean(x.name)) + '</b><small>' + esc(T('c.' + x.category)) + (v ? ' · <bdi dir="ltr">' + esc(v) + '</bdi>' : '') + '</small></span><a class="pill" href="' + esc(signHref(x)) + '" data-sign data-track="' + esc(x.id) + '">' + esc(T('get')) + '</a></div>';
+      }).join('') + '</div>';
+    body.scrollTop = 0;
+    body.querySelector('#dvBack').onclick = function () { open(a, false, true); };
+    body.querySelectorAll('[data-dv]').forEach(function (r) { r.onclick = function (e) { if (e.target.closest('[data-sign]')) return; var x = list[+r.dataset.dv]; if (x) open(x, false, true); }; });
+  }
+
+  /* previous versions: other builds of the same bundle id in the catalog + versions[] with their own link */
+  function olderOf(a, d) {
+    var cur = ver(a.version), seen = {}, out = [];
+    function add(x) { var v = ver(x.v); if (!x.url || !M.safeUrl(x.url) || (v && v === cur && x.url === a.url)) return; var k = v + '|' + x.url; if (seen[k]) return; seen[k] = 1; out.push(x); }
+    ((d && d.builds) || []).forEach(function (b) { add({ v: b.v, url: b.url, size: b.size, date: b.date, name: b.name, icon: b.icon }); });
+    ((d && d.vers) || a.vers || []).forEach(function (v) { add({ v: v.v || v.version, url: v.url, size: v.size, date: v.date }); });
+    out.sort(function (x, y) { return M.newerVersion(x.v, y.v) ? -1 : M.newerVersion(y.v, x.v) ? 1 : String(y.date || '').localeCompare(String(x.date || '')); });
+    return out.slice(0, 12);
+  }
+
   function render(a, d) {
     d = d || {};
     var desc = d.desc || a.desc || '', sub = d.sub || a.sub || '';
     var own = (d.shots || a.shots || []).map(function (x) { return typeof x === 'string' ? x : x && (x.imageURL || x.url); }).filter(M.safeUrl).slice(0, 6);
-    var vers = d.vers || a.vers || [], builds = d.builds || [];
-    var fav = M.favs.has(a.k), h = a.id && M.hist.byId()[a.id];
+    var vers = d.vers || a.vers || [];
+    var fav = M.favs.has(a.k), later = M.later.has(a.k), h = a.id && M.hist.byId()[a.id], devL = a.lib ? devApps(a) : [], devN = devL.length, older = olderOf(a, d);
     var html = '<div class="ah">' + M.ico(a.icon, a.name) + '<div style="min-width:0"><h2 id="asName">' + esc(M.clean(a.name)) + '</h2>' +
-      (a.developer || sub ? '<span class="dev">' + esc(a.developer || sub) + '</span>' : '') + '</div></div>' +
+      (a.developer && devN > 1 ? '<button class="dev lnk" type="button" id="asDev">' + esc(a.developer) + M.icon('chev', 2.4) + '</button>' : a.developer || sub ? '<span class="dev">' + esc(a.developer || sub) + '</span>' : '') + '</div></div>' +
       '<div class="ah-acts"><a class="btn primary" id="asSign" data-track="' + esc(a.id || '') + '" href="' + (a.lib && !a.alt ? esc(signHref(a)) : '#') + '">' + M.icon('down') + esc(T('a.sign')) + '</a>' +
       (ipaUrl(a) ? '<a class="btn ipa" id="asIpa" data-track="' + esc(a.id || '') + '" href="' + esc(ipaUrl(a)) + '" download target="_blank" rel="noopener noreferrer" title="' + esc(T('a.ipaT')) + '">' + M.icon('box') + '<span dir="auto">' + esc(T('a.ipa')) + '</span></a>' : '') +
       '<button class="icon-btn' + (fav ? ' on' : '') + '" id="asFav" type="button" aria-label="' + esc(T(fav ? 'a.unfav' : 'a.fav')) + '" aria-pressed="' + fav + '">' + M.icon('heart', 2) + '</button>' +
+      '<button class="icon-btn' + (later ? ' on' : '') + '" id="asLater" type="button" aria-label="' + esc(T(later ? 'a.unlater' : 'a.later')) + '" aria-pressed="' + later + '">' + M.icon('bookmark', 2) + '</button>' +
       '<button class="icon-btn" id="asShare" type="button" aria-label="' + esc(T('a.share')) + '">' + M.icon('share', 2) + '</button></div>';
     var st = stat('a.version', ver(a.version), 1) + stat('a.size', a.size ? M.size(a.size) : '', 1) + stat('a.ios', a.minOS ? a.minOS + '+' : '', 1) + stat('a.date', a.date ? M.date(a.date, { month: 'short', day: 'numeric' }) : '');
     if (st) html += '<div class="stats">' + st + '</div>';
@@ -159,11 +187,11 @@
     html += galleryHtml(a, own);
     var trOk = desc && needsTr(desc);
     if (desc) html += '<div class="blk"><div class="blk-h"><h3>' + esc(T('a.about')) + '</h3>' + (trOk ? '<button class="pill tr" id="asTr" type="button" aria-pressed="false">' + M.icon('globe', 2) + '<span>' + esc(T('a.tr')) + '</span></button>' : '') + '</div><p class="desc clamp" id="asDesc">' + esc(desc) + '</p><p class="tr-err" id="asTrErr" role="status" hidden></p><button class="desc-more" id="asMore" type="button" hidden>' + esc(T('a.more')) + '</button></div>';
-    if (builds.length) html += '<div class="blk"><h3>' + esc(T('a.builds')) + '</h3><div class="ilist">' + builds.map(function (b, i) {
-      var meta = [ver(b.v) ? '<bdi dir="ltr">' + esc(ver(b.v)) + '</bdi>' : '', b.size ? '<bdi dir="ltr">' + esc(M.size(b.size)) + '</bdi>' : '', b.date ? esc(M.date(b.date)) : ''].filter(Boolean).join(' · ');
-      return '<div class="irow">' + M.ico(b.icon || a.icon, b.name || a.name) + '<span class="t"><b>' + esc(M.clean(b.name || a.name)) + '</b><small>' + meta + '</small></span><button class="pill" type="button" data-build="' + i + '">' + esc(T('get')) + '</button></div>';
-    }).join('') + '</div></div>';
-    if (vers.length > 1) html += '<div class="blk"><h3>' + esc(T('a.history')) + '</h3><div class="ilist">' + vers.slice(0, 8).map(function (v) {
+    if (older.length) html += '<details class="blk older"><summary class="ilist"><span class="irow"><span>' + esc(T('a.older')) + '</span><b>' + M.num(older.length) + '</b>' + M.icon('chev', 2.2) + '</span></summary><div class="ilist">' + older.map(function (b, i) {
+      var meta = [b.size ? '<bdi dir="ltr">' + esc(M.size(b.size)) + '</bdi>' : '', b.date ? esc(M.date(b.date)) : ''].filter(Boolean).join(' · ');
+      return '<div class="irow"><span class="t"><b dir="ltr">' + esc(ver(b.v) || M.clean(b.name || a.name)) + '</b><small>' + meta + '</small></span><button class="pill" type="button" data-old="' + i + '">' + esc(T('get')) + '</button></div>';
+    }).join('') + '</div></details>';
+    else if (vers.length > 1) html += '<div class="blk"><h3>' + esc(T('a.history')) + '</h3><div class="ilist">' + vers.slice(0, 8).map(function (v) {
       return '<div class="vh"><div class="top"><bdi dir="ltr">' + esc(v.v || v.version) + '</bdi><small>' + esc(v.date ? M.date(v.date) : '') + '</small></div>' + (v.notes ? '<p>' + esc(v.notes) + '</p>' : '') + '</div>';
     }).join('') + '</div></div>';
     var sim = similar(a);
@@ -176,7 +204,7 @@
     if (dEl && more) requestAnimationFrame(function () { if (dEl.scrollHeight > dEl.clientHeight + 2) more.hidden = false; });
     if (more) more.onclick = function () { dEl.classList.remove('clamp'); more.hidden = true; };
     fillGallery(a, own);
-    body.querySelectorAll('[data-sim]').forEach(function (b) { b.onclick = function () { var x = sim[+b.dataset.sim]; if (x) { open(x); body.scrollTop = 0; } }; });
+    body.querySelectorAll('[data-sim]').forEach(function (b) { b.onclick = function () { var x = sim[+b.dataset.sim]; if (x) open(x, false, true); }; });
     var trB = body.querySelector('#asTr');
     if (trB) trB.onclick = function () { translateDesc(trB, dEl, body.querySelector('#asTrErr'), desc, more); };
     body.querySelector('#asSign').onclick = function (e) {
@@ -194,21 +222,28 @@
       if (navigator.share) navigator.share(data).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { M.toast(T('a.copied')); });
     };
-    body.querySelectorAll('[data-build]').forEach(function (b) {
+    body.querySelectorAll('[data-old]').forEach(function (b) {
       b.onclick = function () {
-        var x = builds[Number(b.dataset.build)];
-        pick({ id: a.id, k: a.k + '#' + b.dataset.build, name: x.name || a.name, icon: x.icon || a.icon, url: x.url, size: x.size, version: x.v, lib: !!a.lib, src: a.src, srcName: a.srcName });
+        var x = older[Number(b.dataset.old)];
+        pick({ id: a.id, k: a.k + '#v' + b.dataset.old, name: a.name, icon: x.icon || a.icon, url: x.url, size: x.size, version: x.v, lib: !!a.lib, src: a.src, srcName: a.srcName });
       };
     });
+    var dvB = body.querySelector('#asDev'); if (dvB) dvB.onclick = function () { renderDev(a, devL); };
+    body.querySelector('#asLater').onclick = function () {
+      var on = M.later.toggle({ k: a.k, id: a.id, name: a.name, icon: a.icon, lib: !!a.lib, url: a.url, src: a.src || '', srcName: a.srcName || '', version: a.version || '', size: a.size || 0 });
+      this.classList.toggle('on', on); this.setAttribute('aria-pressed', on); this.setAttribute('aria-label', T(on ? 'a.unlater' : 'a.later'));
+      M.toast(T(on ? 'later.added' : 'later.removed'));
+      document.dispatchEvent(new CustomEvent('madar:later'));
+    };
   }
   function recordView() {}
 
   /* a: normalized app; lib apps get details fetched */
-  function open(a, push) {
+  function open(a, push, inside) {
     cur = a;
-    render(a, null);
-    sh.open(push);
-    if (a.lib) detail(a.id).then(function (d) { if (cur === a && d) { var y = el.querySelector('.sheet-body').scrollTop; render(a, d); el.querySelector('.sheet-body').scrollTop = y; } });
+    render(a, M.appDetailCache && M.appDetailCache[a.id] || null);
+    if (inside) body.scrollTop = 0; else sh.open(push);
+    if (a.lib) detail(a.id).then(function (d) { if (d) (M.appDetailCache = M.appDetailCache || {})[a.id] = d; if (cur === a && d) { var y = el.querySelector('.sheet-body').scrollTop; render(a, d); el.querySelector('.sheet-body').scrollTop = y; } });
   }
   M.openApp = open;
   M.appDetail = detail;

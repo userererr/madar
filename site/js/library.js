@@ -12,23 +12,27 @@
   M.Catalog = window.MadarCatalog;
   var statsP = fetch('/api/stats', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : { top: [] }; }).catch(function () { return { top: [] }; });
   window.MadarCatalog.load().catch(function () { return { apps: [] }; }).then(function (cat) {
+    var srcApps = [];
     var apps = ((cat && cat.apps) || []).map(function (a) {
       return { k: 'lib:' + a.id, id: a.id, name: a.name, icon: a.icon, version: a.version, size: a.size, minOS: a.minOS, developer: a.developer, category: a.category, date: a.date, url: a.url, lib: true, desc: a.description || '', _s: (M.clean(a.name) + ' ' + a.name + ' ' + (a.developer || '') + ' ' + a.id).toLowerCase() };
     });
-    var byId = {}; apps.forEach(function (a) { byId[a.id] = a; });
+    var byId = {}, byK = {}; apps.forEach(function (a) { byId[a.id] = a; });
     M.libApps = apps;
     M.certBanner(document.getElementById('banner'), true);
     var list = $('list'), q = $('q'), more = $('sentinel');
     var active = 'الكل', shown = 0, result = [];
     $('total').textContent = M.num(apps.length) + ' ' + T('lib.apps');
 
+    var OFF = !navigator.onLine;
+    function getLbl(upd) { return OFF ? T('off.need') : T(upd ? 'update' : 'get'); }
     function row(a, upd) {
       var v = a.version && a.version !== '—' ? String(a.version).slice(0, 16) : '';
-      return '<div class="row" role="button" tabindex="0" data-id="' + esc(a.id) + '">' + M.ico(a.icon, a.name) + (upd ? '<i class="bdg" aria-hidden="true"></i>' : '') +
+      var key = a.lib ? a.id : a.k;
+      return '<div class="row" role="button" tabindex="0" data-id="' + esc(key) + '">' + M.ico(a.icon, a.name) + (upd ? '<i class="bdg" aria-hidden="true"></i>' : '') +
         '<span class="info"><span class="name">' + esc(M.clean(a.name)) + '</span><span class="sub">' + M.icon(a.category) + '<span class="c">' + esc(T('c.' + a.category)) + '</span>' +
         (v ? '<i>·</i><bdi dir="ltr">' + esc(v) + '</bdi>' : '') + '</span></span>' +
         '<button class="fav-t' + (M.favs.has(a.k) ? ' on' : '') + '" type="button" data-fav aria-pressed="' + M.favs.has(a.k) + '" aria-label="' + esc(T(M.favs.has(a.k) ? 'a.unfav' : 'a.fav')) + '">' + M.icon('heart') + '</button>' +
-        '<a class="pill' + (upd ? ' up' : '') + '" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign data-track="' + esc(a.id) + '">' + esc(T(upd ? 'update' : 'get')) + '</a></div>';
+        (a.lib ? '<a class="pill' + (upd ? ' up' : '') + '" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign data-track="' + esc(a.id) + '">' + esc(getLbl(upd)) + '</a>' : '<button class="pill" type="button" data-pick>' + esc(getLbl()) + '</button>') + '</div>';
     }
 
     /* ---------- updates: newest catalog version vs the version you signed ---------- */
@@ -40,6 +44,75 @@
       $('upd').innerHTML = updates.slice(0, 12).map(function (a) { return '<button class="mi" type="button" data-id="' + esc(a.id) + '">' + M.ico(a.icon, a.name) + '<i class="bdg">' + esc(T('update')) + '</i><span>' + esc(M.clean(a.name)) + '</span></button>'; }).join('');
     }
 
+    /* ---------- offline: cached list + small note ---------- */
+    function offNote() {
+      OFF = !navigator.onLine; d.classList.toggle('offline', OFF);
+      var n = $('offN'), when = cat && (cat.built || cat.at);
+      n.hidden = !OFF; if (OFF) n.textContent = T('off.note', { d: when ? M.date(when, { month: 'short', day: 'numeric' }) : '—' });
+    }
+    var d = document.documentElement;
+    function reOff() { offNote(); render(); renderLater(); renderMine(); }
+    addEventListener('online', reOff); addEventListener('offline', reOff);
+    offNote();
+
+    /* ---------- My library: apps you signed, days left on the profile used, renew with a newer certificate ---------- */
+    var curCert = null;
+    function daysLeft(iso) { var t = iso ? new Date(iso).getTime() : NaN; return isFinite(t) ? Math.ceil((t - Date.now()) / 864e5) : null; }
+    function leftTxt(n) { return n == null ? '' : n <= 0 ? T('left.exp') : n === 1 ? T('left.today') : n === 2 ? T('left.2') : T(n <= 10 ? 'left.n' : 'left.nn', { n: n }); }
+    function canRenew(h) {
+      if (!curCert || !curCert.expires) return false;
+      var cid = (curCert.teamId || curCert.team || '') + '|' + curCert.expires;
+      if (h.cert && h.cert === cid) return false;
+      return !h.exp || new Date(curCert.expires) > new Date(h.exp);
+    }
+    function mineList() {
+      var seen = {}, out = [];
+      M.hist.all().forEach(function (h) { var k = h.id || h.bundle || h.name; if (!k || seen[k]) return; seen[k] = 1; out.push(h); });
+      return out.slice(0, 8);
+    }
+    function renewItem(h) { var a = h.id ? byId[h.id] : null; return { id: h.id || '', bundle: h.bundle || '', name: h.name, icon: h.icon || (a && a.icon) || '', lib: !!(a || h.lib), url: h.url || '', src: h.src || '', srcName: h.srcName || '' }; }
+    function renewable(h) { return !!((h.id && byId[h.id]) || (h.url && M.safeUrl(h.url))); }
+    function renderMine() {
+      var l = mineList(); $('secMine').hidden = !l.length; if (!l.length) return;
+      var any = 0;
+      $('mine').innerHTML = l.map(function (h, i) {
+        var n = daysLeft(h.exp), bad = n != null && n <= 7, ok = canRenew(h) && renewable(h) && !OFF;
+        if (ok) any++;
+        var act = !renewable(h) ? '<a class="txt-btn" href="signing.html">' + esc(T('my.reup')) + '</a>' :
+          ok ? '<button class="pill" type="button" data-renew="' + i + '">' + M.icon('refresh', 2) + esc(T('my.renew')) + '</button>' : '';
+        return '<div class="row my" data-mi="' + i + '">' + M.ico(h.icon || (byId[h.id] && byId[h.id].icon), h.name) + '<span class="info"><span class="name">' + esc(M.clean(h.name)) + '</span><span class="sub">' +
+          (h.version ? '<bdi dir="ltr">' + esc(String(h.version).slice(0, 16)) + '</bdi>' : '') + (n != null ? '<i>·</i><span class="c' + (bad ? ' bad' : '') + '">' + esc(leftTxt(n)) + '</span>' : '') + '</span></span>' + act + '</div>';
+      }).join('');
+      $('renewAll').hidden = any < 2;
+      $('mine').onclick = function (e) {
+        var b = e.target.closest('[data-renew]'); if (!b || b.disabled) return;
+        startRenew([renewItem(l[+b.dataset.renew])]);
+      };
+      $('renewAll').onclick = function () { startRenew(l.filter(function (h) { return canRenew(h) && renewable(h); }).map(renewItem)); };
+    }
+    function startRenew(q) { if (!q.length) return; try { sessionStorage.setItem('madar.renew', JSON.stringify({ q: q, i: 0, res: [] })); } catch (e) {} location.href = 'signing.html?renew=1'; }
+    if (window.MadarCerts) MadarCerts.info().catch(function () { return null; }).then(function (c) { curCert = c; renderMine(); }); else renderMine();
+
+    /* ---------- Install later ---------- */
+    function renderLater() {
+      var l = M.later.all(); $('secLater').hidden = !l.length; $('laterN').textContent = l.length ? M.num(l.length) : '';
+      $('later').innerHTML = l.map(function (x, i) {
+        var a = x.lib ? byId[x.id] : null, v = (a ? a.version : x.version) || '';
+        return '<div class="row" data-li="' + i + '">' + M.ico(x.icon, x.name) + '<span class="info"><span class="name">' + esc(M.clean(x.name)) + '</span><span class="sub"><span class="c">' + esc(a ? T('c.' + a.category) : (x.srcName || '')) + '</span>' + (v && v !== '—' ? '<i>·</i><bdi dir="ltr">' + esc(String(v).slice(0, 16)) + '</bdi>' : '') + '</span></span>' +
+          '<button class="fav-t" type="button" data-lrm aria-label="' + esc(T('remove')) + '">' + M.icon('x', 2) + '</button>' +
+          (x.lib ? '<a class="pill" href="signing.html?app=' + encodeURIComponent(x.id) + '" data-sign data-track="' + esc(x.id) + '">' + esc(getLbl()) + '</a>' : '<button class="pill" type="button" data-lget>' + esc(getLbl()) + '</button>') + '</div>';
+      }).join('');
+    }
+    $('later').addEventListener('click', function (e) {
+      var r = e.target.closest('[data-li]'); if (!r) return; var x = M.later.all()[+r.dataset.li]; if (!x) return;
+      if (e.target.closest('[data-lrm]')) { M.later.remove(x.k); renderLater(); return; }
+      if (e.target.closest('[data-lget]')) { if (!OFF) M.pickApp(x); return; }
+      if (e.target.closest('[data-sign]')) return;
+      var a = x.lib ? byId[x.id] : null; M.openApp(a || x);
+    });
+    document.addEventListener('madar:later', renderLater);
+    renderLater();
+
     /* ---------- newest carousel ---------- */
     var fresh = apps.map(function (a, i) { return [a, i]; }).filter(function (x) { return x[0].date; })
       .sort(function (x, y) { return String(y[0].date).localeCompare(String(x[0].date)) || x[1] - y[1]; }).slice(0, 10).map(function (x) { return x[0]; });
@@ -50,7 +123,7 @@
         var u = M.safeUrl(a.icon);
         return '<div class="fc" role="button" tabindex="0" data-id="' + esc(a.id) + '">' + (u ? '<i class="bg" style="background-image:url(&quot;' + esc(u) + '&quot;)"></i>' : '<i class="bg" style="background:radial-gradient(circle at 30% 20%,#e7b77d,#2a2026)"></i>') +
           '<span class="tag">' + esc(T('c.' + a.category)) + '</span><div class="row-in">' + M.ico(a.icon, a.name) + '<span class="t"><b>' + esc(M.clean(a.name)) + '</b><small>' + esc(a.developer || '') + (a.date ? ' · ' + esc(M.date(a.date, { month: 'short', day: 'numeric' })) : '') + '</small></span>' +
-          '<a class="pill" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign data-track="' + esc(a.id) + '">' + esc(T('get')) + '</a></div></div>';
+          '<a class="pill" href="signing.html?app=' + encodeURIComponent(a.id) + '" data-sign data-track="' + esc(a.id) + '">' + esc(getLbl()) + '</a></div></div>';
       }).join('');
     } else $('secNew').hidden = true;
 
@@ -198,13 +271,15 @@
     }
 
     /* ---------- events ---------- */
-    function openId(id) { var a = byId[id]; if (a) M.openApp(a); }
+    function openId(id) { var a = byId[id] || byK[id]; if (a) M.openApp(a); }
     function onTap(e) {
       if (e.target.closest('[data-sign]')) return;
+      var pk = e.target.closest('[data-pick]');
+      if (pk) { var sa = byK[pk.closest('[data-id]').dataset.id]; if (sa && !OFF) M.pickApp(sa); return; }
       var fb = e.target.closest('[data-fav]');
       if (fb) {
-        var a = byId[fb.closest('[data-id]').dataset.id]; if (!a) return;
-        var on = M.favs.toggle({ k: a.k, id: a.id, name: a.name, icon: a.icon, lib: true, src: '' });
+        var fid = fb.closest('[data-id]').dataset.id, a = byId[fid] || byK[fid]; if (!a) return;
+        var on = M.favs.toggle({ k: a.k, id: a.id, name: a.name, icon: a.icon, lib: !!a.lib, src: a.src || '' });
         fb.classList.toggle('on', on); fb.setAttribute('aria-pressed', on); fb.setAttribute('aria-label', T(on ? 'a.unfav' : 'a.fav'));
         document.dispatchEvent(new CustomEvent('madar:favs')); return;
       }
@@ -226,6 +301,22 @@
     });
 
     renderChips(); renderFavs(); render();
+
+    /* ---------- apps from the sources you added (Sources tab) merged into the library ---------- */
+    var mySrc = M.json('madar.sources', []);
+    if (window.MadarSources && Array.isArray(mySrc) && mySrc.length && !OFF) {
+      Promise.all(mySrc.slice(0, 10).map(function (sr) {
+        var get = function (u, c) { return fetch(u, { mode: c ? 'cors' : 'same-origin', credentials: 'omit' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
+        return get(sr.url, true).catch(function () { return get('/api/source?u=' + encodeURIComponent(sr.url), false); }).then(function (j) { return MadarSources.parse(j, sr.url).apps; }).catch(function () { return []; });
+      })).then(function (lists) {
+        var add = [];
+        lists.forEach(function (l) { l.forEach(function (x) { if (byK[x.k]) return; x.lib = false; x.category = 'أخرى'; x._s = (x.name + ' ' + (x.developer || '') + ' ' + (x.id || '') + ' ' + (x.srcName || '')).toLowerCase(); byK[x.k] = x; add.push(x); }); });
+        if (!add.length) return;
+        apps = apps.concat(add); M.libApps = apps.filter(function (x) { return x.lib; });
+        $('total').textContent = M.num(apps.length) + ' ' + T('lib.apps');
+        renderChips(); if (!isLink(q.value)) render();
+      });
+    }
     var deep = new URLSearchParams(location.search).get('app');
     if (deep && byId[deep]) M.openApp(byId[deep], false);
   });

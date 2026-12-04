@@ -48,6 +48,12 @@
     copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
     sparkle: '<path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/>',
     home: '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/>',
+    bookmark: '<path d="M7 3.5h10a1 1 0 0 1 1 1v16l-6-4-6 4v-16a1 1 0 0 1 1-1z"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8.5"/><path d="M4 4v4.5h4.5M4 13a8 8 0 0 0 14.6 4.5l1.4-2"/><path d="M20 20v-4.5h-4.5"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 16-5-5-8.5 8.5"/>',
+    scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.5 1.5 0 0 1 0 2.1l-6 6a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.5"/>',
     layers: '<path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/>'
   };
   var CAT = { 'الكل': 'star', 'التطبيقات': 'grid', 'الألعاب': 'game', 'تواصل': 'chat', 'ترفيه': 'tv', 'صور وفيديو': 'cam', 'موسيقى': 'music', 'إنتاجية': 'todo', 'أدوات': 'tool', 'صحة ولياقة': 'pulse', 'تعليم': 'edu', 'سفر وملاحة': 'compass', 'تسوق': 'bag', 'أخرى': 'dots', 'المفضلة': 'heart' };
@@ -117,6 +123,51 @@
     if (cn) { cn.addEventListener('pointerdown', function (e) { e.preventDefault(); }); cn.addEventListener('click', function () { q.value = ''; if (clr) clr.hidden = true; fire(); q.blur(); bar.classList.remove('on'); }); }
   })();
 
+  /* ---------- offline: install/sign actions need the network ---------- */
+  document.addEventListener('click', function (e) {
+    if (navigator.onLine) return;
+    var t = e.target.closest && e.target.closest('[data-sign],#asSign,#asIpa,[data-old],[data-pick],[data-lget],[data-get],[data-renew],#signBtn');
+    if (t) { e.preventDefault(); e.stopPropagation(); toast(M.T('off.need')); }
+  }, true);
+
+  /* ---------- Web Push: update alerts for favorites (iOS 16.4+ Home Screen app) ---------- */
+  var push = {
+    standalone: function () { return !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); },
+    supported: function () {
+      var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && (!ios || push.standalone());
+    },
+    favIds: function () { return M.json('madar.favs', []).map(function (f) { return f.id; }).filter(function (id) { return /^[A-Za-z0-9.-]{1,155}$/.test(id || ''); }); },
+    send: function (sub) { return fetch('/api/push', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sub: sub, favs: push.favIds(), lang: M.lang }) }).then(function (r) { if (!r.ok) throw new Error('err'); }); },
+    enable: function () {
+      if (!push.supported()) return Promise.reject(new Error(push.standalone() ? 'no' : 'a2hs'));
+      return Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') throw new Error('denied');
+        return Promise.all([navigator.serviceWorker.ready, fetch('/api/push', { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('no'); return r.json(); })]);
+      }).then(function (x) {
+        var reg = x[0], key = x[1].key, raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4)), u8 = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+        return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8 }); });
+      }).then(function (sub) { return push.send(sub.toJSON()); }).then(function () { M.set('madar.push', '1'); });
+    },
+    disable: function () {
+      M.set('madar.push', '0');
+      if (!('serviceWorker' in navigator)) return Promise.resolve();
+      return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) {
+        if (!s) return; var ep = s.endpoint;
+        return s.unsubscribe().catch(function () {}).then(function () { return fetch('/api/push', { method: 'DELETE', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: ep }) }); });
+      }).catch(function () {});
+    },
+    // keep the server's copy of favorite ids current (debounced)
+    sync: function () {
+      if (M.get('madar.push', '0') !== '1' || !('serviceWorker' in navigator)) return;
+      clearTimeout(push._t);
+      push._t = setTimeout(function () { navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { if (s) return push.send(s.toJSON()); }).catch(function () {}); }, 800);
+    }
+  };
+  M.push = push;
+  document.addEventListener('madar:favs', function () { push.sync(); });
+
   /* ---------- toast ---------- */
   var tEl = null, tT = 0;
   function toast(msg) {
@@ -177,6 +228,16 @@
       M.setJson('madar.favs', l.slice(0, 200)); return i < 0;
     }
   };
+  var later = {
+    all: function () { return M.json('madar.later', []); },
+    has: function (k) { return later.all().some(function (f) { return f.k === k; }); },
+    toggle: function (item) {
+      var l = later.all(), i = l.findIndex(function (f) { return f.k === item.k; });
+      if (i >= 0) l.splice(i, 1); else l.unshift(item);
+      M.setJson('madar.later', l.slice(0, 100)); return i < 0;
+    },
+    remove: function (k) { M.setJson('madar.later', later.all().filter(function (f) { return f.k !== k; })); }
+  };
   var hist = {
     all: function () { return M.json('madar.history', []); },
     add: function (e) { var l = hist.all(); l.unshift(e); M.setJson('madar.history', l.slice(0, 60)); },
@@ -216,5 +277,5 @@
     });
   }
 
-  Object.assign(M, { certBanner: certBanner, icon: icon, esc: esc, safeUrl: safeUrl, clean: clean, ico: ico, toast: toast, sheet: sheet, favs: favs, hist: hist, newerVersion: newerVersion, scroller: sc });
+  Object.assign(M, { certBanner: certBanner, icon: icon, esc: esc, safeUrl: safeUrl, clean: clean, ico: ico, toast: toast, sheet: sheet, favs: favs, later: later, hist: hist, newerVersion: newerVersion, scroller: sc });
 })();

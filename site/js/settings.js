@@ -40,29 +40,22 @@
   cert();
   M.certBanner(document.getElementById('banner'), false);
 
-  /* install history + update badges */
-  function hist() {
-    var h = M.hist.all();
-    $('histEmpty').hidden = !!h.length; $('hist').hidden = !h.length; $('clrHistory').disabled = !h.length;
-    $('hist').innerHTML = h.slice(0, 30).map(function (x) {
-      return '<a class="cell" href="' + (x.id ? '/?app=' + encodeURIComponent(x.id) : '#') + '" data-id="' + esc(x.id || '') + '">' + M.ico(x.icon, x.name, 'tile') + '<span class="t"><b>' + esc(M.clean(x.name)) + '</b><small><bdi dir="ltr">' + esc(x.version || '') + '</bdi> · ' + esc(M.date(x.at)) + '</small></span><span class="upd" data-up="' + esc(x.id || '') + '" hidden></span></a>';
-    }).join('');
-    if (!h.length || !window.MadarCatalog) return;
-    MadarCatalog.load().then(function (cat) {
-      var by = {}; (cat.apps || []).forEach(function (a) { by[a.id] = a; });
-      var latest = M.hist.byId();
-      $('hist').querySelectorAll('[data-up]').forEach(function (s) {
-        var a = by[s.dataset.up], me = latest[s.dataset.up];
-        if (a && me && M.newerVersion(a.version, me.version)) { s.hidden = false; s.className = 'pill up'; s.textContent = T('update'); }
-      });
-    }).catch(function () {});
-  }
-  hist();
+  /* update alerts for favorites (Web Push, Home Screen app) */
+  var pt = $('pushT'), ps = $('pushSub');
+  function pushNote(k) { ps.textContent = T(k || 's.notify.sub'); ps.style.color = k && k !== 's.notify.sub' ? 'var(--warn)' : ''; }
+  pt.checked = M.get('madar.push', '0') === '1';
+  if (!M.push.supported()) pushNote(M.push.standalone() ? 's.notify.no' : 's.notify.a2hs');
+  pt.onchange = function () {
+    if (!pt.checked) { M.push.disable(); pushNote(); return; }
+    pt.disabled = true;
+    M.push.enable().then(function () { pushNote(); M.toast(T('s.notify.on')); }, function (e) { pt.checked = false; pushNote(e && e.message ? 's.notify.' + e.message : 's.notify.err'); })
+      .then(function () { pt.disabled = false; });
+  };
 
   function done() { M.toast(T('s.done')); }
   $('clrRecent').onclick = function () { M.set('madar.recent', '[]'); done(); };
-  $('clrHistory').onclick = function () { M.set('madar.history', '[]'); hist(); done(); };
-  $('clrFavs').onclick = function () { M.set('madar.favs', '[]'); done(); };
+  $('clrHistory').onclick = function () { M.set('madar.history', '[]'); done(); };
+  $('clrFavs').onclick = function () { M.set('madar.favs', '[]'); M.push.sync(); done(); };
   $('clrCache').onclick = function () {
     try { localStorage.removeItem('madar.cors'); } catch (e) {}
     var p = window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }) : Promise.resolve();

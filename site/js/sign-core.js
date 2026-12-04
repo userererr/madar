@@ -303,7 +303,23 @@
     if (o.minOS) { info.MinimumOSVersion = String(o.minOS); changed = true; }
     if (o.removeSupportedDevices && 'UISupportedDevices' in info) { delete info.UISupportedDevices; changed = true; }
     if (o.fileSharing) { info.UIFileSharingEnabled = true; info.LSSupportsOpeningDocumentsInPlace = true; changed = true; }
+    if (o.icon && o.icon.files) { setIcon(app, info, o.icon.files); changed = true; }
     if (changed) writeInfo(app, info);
+  }
+
+  /* new app icon (PNG files made on the device): written beside the binary and referenced by
+     CFBundleIconFiles; CFBundleIconName is removed so iOS stops taking the icon from Assets.car */
+  var ICON_BASE = 'MadarIcon';
+  function setIcon(app, info, files) {
+    var names = Object.keys(files).filter(function (n) { return /^MadarIcon[\w.@~-]*\.png$/.test(n); });
+    if (!names.length) return;
+    names.forEach(function (n) { FS().writeFile(app + '/' + n, new Uint8Array(files[n])); });
+    var phone = [ICON_BASE + '60x60'], pad = [ICON_BASE + '60x60', ICON_BASE + '76x76', ICON_BASE + '83.5x83.5'];
+    function prim(list, old) { var p = Object.assign({}, (old && old.CFBundlePrimaryIcon) || {}); delete p.CFBundleIconName; p.CFBundleIconFiles = list; p.UIPrerenderedIcon = false; return Object.assign({}, old || {}, { CFBundlePrimaryIcon: p }); }
+    info.CFBundleIcons = prim(phone, info.CFBundleIcons);
+    info['CFBundleIcons~ipad'] = prim(pad, info['CFBundleIcons~ipad']);
+    info.CFBundleIconFiles = phone.slice();
+    delete info.CFBundleIconFile; delete info.CFBundleIconName;
   }
 
   /* ---------- 3. verify a CMS signature exists in a Mach-O ---------- */
@@ -444,6 +460,14 @@
       progress('read', 1);
       var app = findApp(input);
       var before = readInfo(app);
+      if (job.onCheck && root.MadarIpaCheck) {   // quick file check on the untouched app, before any change
+        try {
+          job.onCheck(root.MadarIpaCheck.check(app, before, {
+            list: function (d) { try { return isDir(d) ? FS().readdir(d).filter(function (n) { return n !== '.' && n !== '..'; }) : []; } catch (e) { return []; } },
+            read: function (p) { try { return exists(p) && !isDir(p) ? FS().readFile(p) : null; } catch (e) { return null; } }
+          }, Plist, job.expect || null));
+        } catch (e) {}
+      }
       applyOptions(app, job.options || {});
 
       progress('sign', 0);
