@@ -52,15 +52,6 @@
       .then(function () { pt.disabled = false; });
   };
 
-  function done() { M.toast(T('s.done')); }
-  $('clrRecent').onclick = function () { M.set('madar.recent', '[]'); done(); };
-  $('clrHistory').onclick = function () { M.set('madar.history', '[]'); done(); };
-  $('clrFavs').onclick = function () { M.set('madar.favs', '[]'); M.push.sync(); done(); };
-  $('clrCache').onclick = function () {
-    try { localStorage.removeItem('madar.cors'); } catch (e) {}
-    var p = window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (x) { return caches.delete(x); })); }) : Promise.resolve();
-    p.catch(function () {}).then(done);
-  };
   var sa = window.navigator.standalone || (matchMedia && matchMedia('(display-mode: standalone)').matches);
   $('a2hs').hidden = !!sa;
 })();
