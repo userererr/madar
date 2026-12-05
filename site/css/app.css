@@ -129,7 +129,7 @@ img{-webkit-user-drag:none;-webkit-touch-callout:none}
   .nav{display:none}
   /* phones use overlay scrollbars: no gutter, so both side margins stay equal */
   .scroller{scrollbar-gutter:auto;scrollbar-width:none}.scroller::-webkit-scrollbar{display:none}
-  .tb{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:40;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(8px + var(--sab));height:50px;padding:4px;border-radius:19px;
+  .tb{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:40;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(8px + var(--sab));height:50px;padding:4px;border-radius:19px;
     background:var(--bar);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
     box-shadow:inset 0 0 0 .5px var(--bar-line),inset 0 1px 0 rgba(255,240,220,.08),0 16px 40px -14px rgba(0,0,0,.7)}
   [data-theme=light] .tb{box-shadow:inset 0 0 0 .5px var(--bar-line),0 14px 36px -14px rgba(70,45,20,.35)}

@@ -150,8 +150,21 @@
       $('favs').innerHTML = f.slice(0, 20).map(function (x) { var a = byId[x.id]; return '<button class="mi" type="button" data-id="' + esc(a.id) + '">' + M.ico(a.icon, a.name) + '<span>' + esc(M.clean(a.name)) + '</span></button>'; }).join('');
       renderChips();
     }
+    // keep the page still when a favorite changes: the favorites row can appear or vanish above
+    // the list, so pin whatever row the user was looking at and keep the chip bar's scroll.
+    function pinRow() {
+      var a = document.activeElement, r = a && a.closest && a.closest('.row[data-id]');
+      if (!r || !list.contains(r)) {
+        var rows = list.querySelectorAll('.row[data-id]'), top = M.scroller.getBoundingClientRect().top;
+        for (var i = 0; i < rows.length; i++) { if (rows[i].getBoundingClientRect().bottom > top) { r = rows[i]; break; } }
+      }
+      return r ? { el: r, y: r.getBoundingClientRect().top } : null;
+    }
     document.addEventListener('madar:favs', function () {
+      var pin = pinRow(), ch = $('chips'), cx = ch.scrollLeft;
       renderFavs();
+      ch.scrollLeft = cx;
+      if (pin && pin.el.isConnected) M.scroller.scrollTop += pin.el.getBoundingClientRect().top - pin.y;
       list.querySelectorAll('.row[data-id]').forEach(function (r) { var a = byId[r.dataset.id], b = r.querySelector('[data-fav]'); if (a && b) { var on = M.favs.has(a.k); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
     });
 

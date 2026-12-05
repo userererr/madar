@@ -62,16 +62,6 @@
           "sizes": "192x192"
         }
       ]
-    },
-    {
-      "name": "الأخبار",
-      "url": "news.html",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
     }
   ],
   "id": "/"

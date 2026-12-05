@@ -32,8 +32,7 @@
     $('mineH').hidden = !srcs.length; box.hidden = !srcs.length;
     box.innerHTML = srcs.map(function (s, i) {
       var st = data[s.url];
-      var sub = st && st.err ? T('src.fail') : st && st.apps ? M.num(st.apps.length) + ' ' + T('lib.apps') : T('src.loading');
-      return '<div class="cell">' + M.ico(s.icon, s.name || S.hostOf(s.url), 'tile') + '<span class="t"><b>' + esc(s.name || S.hostOf(s.url)) + '</b><small dir="ltr" style="text-align:start">' + esc(S.hostOf(s.url)) + ' · ' + esc(sub) + '</small></span>' +
+      return '<div class="cell">' + M.ico(s.icon, s.name || S.hostOf(s.url), 'tile') + '<span class="t"><b>' + esc(s.name || S.hostOf(s.url)) + '</b>' + (st && st.err ? '<small>' + esc(T('src.fail')) + '</small>' : '') + '</span>' +
         '<button class="icon-btn" type="button" data-rm="' + i + '" aria-label="' + esc(T('src.remove')) + '">' + M.icon('trash', 1.9) + '</button></div>';
     }).join('');
     var sug = SUGGEST.filter(function (x) { return !srcs.some(function (s) { return s.url === x.url; }); });
