@@ -12,6 +12,11 @@
     { url: 'https://cdn.altstore.io/file/altstore/apps.json', name: 'AltStore' }
   ];
   var srcs = M.json(KEY, []), data = {}, active = '', shown = 0, result = [];
+  // one source per page: sources.html lists them; sources.html?s=<url> shows that source's apps
+  var ONE = new URLSearchParams(location.search).get('s') || '';
+  if (ONE && !srcs.some(function (s) { return s.url === ONE; })) { location.replace('sources.html'); return; }
+  active = ONE;
+  function openSrc(url) { location.href = 'sources.html?s=' + encodeURIComponent(url); }
   function save() { M.setJson(KEY, srcs.map(function (s) { return { url: s.url, name: s.name, icon: s.icon, count: s.count }; })); }
 
   function load(url) {
@@ -32,8 +37,8 @@
     $('mineH').hidden = !srcs.length; box.hidden = !srcs.length;
     box.innerHTML = srcs.map(function (s, i) {
       var st = data[s.url];
-      return '<div class="cell">' + M.ico(s.icon, s.name || S.hostOf(s.url), 'tile') + '<span class="t"><b>' + esc(s.name || S.hostOf(s.url)) + '</b>' + (st && st.err ? '<small>' + esc(T('src.fail')) + '</small>' : '') + '</span>' +
-        '<button class="icon-btn" type="button" data-rm="' + i + '" aria-label="' + esc(T('src.remove')) + '">' + M.icon('trash', 1.9) + '</button></div>';
+      return '<div class="cell srow" role="link" tabindex="0" data-open="' + i + '">' + M.ico(s.icon, s.name || S.hostOf(s.url), 'tile') + '<span class="t"><b>' + esc(s.name || S.hostOf(s.url)) + '</b>' + (st && st.err ? '<small>' + esc(T('src.fail')) + '</small>' : '') + '</span>' +
+        '<button class="icon-btn" type="button" data-rm="' + i + '" aria-label="' + esc(T('src.remove')) + '">' + M.icon('trash', 1.9) + '</button><span class="go" aria-hidden="true">' + M.icon('chev', 2.2) + '</span></div>';
     }).join('');
     var sug = SUGGEST.filter(function (x) { return !srcs.some(function (s) { return s.url === x.url; }); });
     $('sugH').hidden = !sug.length; $('sug').hidden = !sug.length;
@@ -50,13 +55,13 @@
   }
   function renderChips() {
     var ok = srcs.filter(function (s) { return data[s.url] && data[s.url].apps; });
-    $('appsSec').hidden = !ok.length;
+    $('appsSec').hidden = !ok.length || (!ONE && !$('q').value.trim());
     if (active && !ok.some(function (s) { return s.url === active; })) active = '';
     var total = 0; ok.forEach(function (s) { total += data[s.url].apps.length; });
     $('chips').innerHTML = ok.length > 1 ? '<button class="chip' + (!active ? ' on' : '') + '" type="button" data-s="">' + M.icon('star') + esc(T('cat.all')) + '<b>' + M.num(total) + '</b></button>' + ok.map(function (s) {
       return '<button class="chip' + (active === s.url ? ' on' : '') + '" type="button" data-s="' + esc(s.url) + '">' + esc(s.name || S.hostOf(s.url)) + '<b>' + M.num(data[s.url].apps.length) + '</b></button>';
     }).join('') : '';
-    $('chips').hidden = ok.length < 2;
+    $('chips').hidden = true; $('chips').innerHTML = '';
   }
   function row(a) {
     var v = a.version ? String(a.version).slice(0, 16) : '';
@@ -111,22 +116,39 @@
 
   $('addForm').addEventListener('submit', function (e) { e.preventDefault(); add($('url').value); });
   $('mine').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-rm]'); if (!b) return;
+    var b = e.target.closest('[data-rm]');
+    if (!b) { var o = e.target.closest('[data-open]'); if (o && srcs[o.dataset.open]) openSrc(srcs[o.dataset.open].url); return; }
     var s = srcs.splice(Number(b.dataset.rm), 1)[0]; if (s) delete data[s.url];
     save(); renderSources();
   });
   $('sug').addEventListener('click', function (e) { var b = e.target.closest('[data-add]'); if (b) add(b.dataset.add, null, true); });
   $('url').addEventListener('input', function () { if (pending) { pending = null; preview(null); } showErr(''); });
   $('chips').addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (!b) return; active = b.dataset.s; renderChips(); renderList(); });
-  var t; $('q').addEventListener('input', function () { clearTimeout(t); t = setTimeout(renderList, 120); });
+  var t; $('q').addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { if (!ONE) { var on = !!$('q').value.trim(); document.querySelector('.narrow-in').hidden = on; renderChips(); } renderList(); }, 120); });
+  // list page: one search box over every source; results replace the list while typing
+  if (!ONE) {
+    var sb = document.querySelector('#appsSec .sbar'); document.querySelector('.lt').after(sb); sb.classList.add('src-search'); sb.hidden = !srcs.length;
+    document.querySelector('#appsSec .sec-h').style.display = 'none'; $('appsSec').classList.add('one');
+    $('q').addEventListener('search', function () { if (!$('q').value) { document.querySelector('.narrow-in').hidden = false; renderChips(); renderList(); } });
+  }
   $('list').addEventListener('click', function (e) {
     var r = e.target.closest('[data-k]'); if (!r) return; var a = byK[r.dataset.k]; if (!a) return;
     if (e.target.closest('[data-get]')) M.pickApp(a); else M.openApp(a);
   });
   $('list').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-k]')) { e.preventDefault(); var a = byK[e.target.dataset.k]; if (a) M.openApp(a); } });
 
+  $('mine').addEventListener('keydown', function (e) { var o = e.target.closest && e.target.closest('[data-open]'); if (o && e.target === o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSrc(srcs[o.dataset.open].url); } });
+  if (ONE) {
+    var me = srcs.filter(function (s) { return s.url === ONE; })[0];
+    ['addForm', 'none', 'mineH', 'mine', 'sugH', 'sug'].forEach(function (id) { $(id).style.display = 'none'; });
+    document.querySelector('#appsSec .sec-h').style.display = 'none';
+    var h1 = document.querySelector('.lt h1'); h1.removeAttribute('data-i18n'); h1.textContent = me.name || S.hostOf(me.url);
+    var bk = document.createElement('button'); bk.className = 'icon-btn sback'; bk.type = 'button'; bk.setAttribute('aria-label', T('a.back')); bk.innerHTML = M.icon('chev', 2.2);
+    bk.onclick = function () { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) history.back(); else location.href = 'sources.html'; };
+    h1.parentNode.insertBefore(bk, h1); h1.parentNode.classList.add('lt-back'); $('appsSec').classList.add('one');
+  }
   renderSources();
-  Promise.all(srcs.map(fetchOne)).then(function () {
+  Promise.all(srcs.filter(function (s) { return !ONE || s.url === ONE; }).map(fetchOne)).then(function () {
     var p = new URLSearchParams(location.search), addU = p.get('add'), app = p.get('app');
     if (addU) {
       var u = norm(addU), have = srcs.some(function (s) { return s.url === u; });

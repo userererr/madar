@@ -31,7 +31,7 @@
     'nav.lib': ['المكتبة', 'Library'], 'nav.src': ['المصادر', 'Sources'], 'nav.sign': ['التوقيع', 'Sign'],
     'nav.news': ['الأخبار', 'News'], 'nav.set': ['الإعدادات', 'Settings'],
     'lib.title': ['المكتبة', 'Library'], 'lib.apps': ['تطبيق', 'apps'],
-    'search': ['ابحث عن تطبيق', 'Search apps'], 'search.src': ['ابحث في مصادرك', 'Search your sources'],
+    'search': ['ابحث عن تطبيق', 'Search apps'], 'search.src': ['ابحث عن تطبيق', 'Search apps'],
     'sec.updates': ['تحديثات لتطبيقاتك', 'Updates for you'], 'sec.new': ['الأحدث', 'New'],
     'sec.cats': ['الأقسام', 'Categories'], 'sec.top': ['الأكثر تحميل', 'Most downloaded'], 'sec.favs': ['المفضلة', 'Favorites'], 'sec.all': ['كل التطبيقات', 'All apps'],
     'sec.results': ['النتائج', 'Results'], 'see.all': ['الكل', 'See all'],

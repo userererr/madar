@@ -741,3 +741,15 @@ details.older .t b[dir=ltr]{text-align:start}
 .adv .cell>.t b{white-space:nowrap}
 .field.bare.end{flex:0 1 38%}
 @media(max-width:350px){.field.bare.end{flex-basis:34%}.ah-acts .btn{font-size:13px;padding:0 10px}}
+/* sources: each source opens its own page */
+.srow{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.srow .go{display:grid;place-items:center;width:16px;color:var(--dim);flex:0 0 auto}
+.srow .go svg{width:13px;height:13px}
+[dir=rtl] .srow .go svg{transform:scaleX(-1)}
+.srow:active{opacity:.7}
+.lt-back{display:flex;align-items:center;gap:10px;min-width:0}
+.lt-back h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.sback svg{width:15px;height:15px;transform:scaleX(-1)}
+[dir=rtl] .sback svg{transform:none}
+#appsSec.one{margin-top:2px}
+.sbar.src-search{margin-bottom:10px}
