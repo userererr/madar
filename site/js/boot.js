@@ -113,9 +113,9 @@
     'sg.name.sub': ['يظهر تحت الأيقونة', 'Shown under the icon'], 'sg.clone.sub2': ['بجنب الأصلي', 'Beside the original'],
     'sg.check': ['فحص الملف', 'File check'], 'sg.check.sub': ['يظهر بعد قراءة الملف', 'Shown after reading the file'],
     'sg.bundle': ['معرّف التطبيق', 'App identifier'], 'sg.ver.sub': ['رقم الإصدار', 'Version number'], 'sg.minos.sub': ['أقل نظام يشتغل عليه', 'Lowest iOS it runs on'], 'sg.ent.t': ['الصلاحيات', 'Entitlements'],
-    'ck.ok': ['سليم ظاهرياً', 'Looks fine'], 'ck.warn': ['انتبه', 'Heads up'], 'ck.note': ['فحص سريع على جهازك، مو مضاد فيروسات', 'Quick on-device check, not an antivirus'],
+    'ck.ok': ['سليم', 'Clean'], 'ck.warn': ['انتبه', 'Heads up'], 'ck.note': ['فحص سريع للملف على جهازك', 'Quick file check on your device'],
     'ck.tweak': ['أداة مضافة', 'Tweak added'], 'ck.enc': ['الملف مشفّر وما راح يشتغل', "Encrypted — it won't run"], 'ck.mis': ['ما يطابق «{n}»', "Doesn't match “{n}”"],
-    'ck.ent': ['صلاحيات غير معتادة', 'Unusual entitlements'], 'ck.clean': ['ما فيه إضافات أو صلاحيات غريبة', 'No added tweaks or odd entitlements'],
+    'ck.ent': ['فيه صلاحيات إضافية', 'Extra entitlements'], 'ck.clean': ['ما فيه أي تعديلات مضافة', 'No added changes'],
     /* news */
     'n.title': ['الأخبار', 'News'], 'n.top': ['الأهم', 'Top story'], 'n.all': ['الكل', 'All'],
     'n.sideload': ['التثبيت الجانبي', 'Sideloading'], 'n.signing': ['التوقيع والشهادات', 'Signing & Certificates'],
