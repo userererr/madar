@@ -138,10 +138,6 @@
     /* ---------- categories ---------- */
     var counts = {}; apps.forEach(function (a) { counts[a.category] = (counts[a.category] || 0) + 1; });
     var cats = ORDER.filter(function (c) { return counts[c]; });
-    $('cats').innerHTML = cats.map(function (c) {
-      var h = CAT_HUE[c] || [230, 8];
-      return '<button class="ct lux" type="button" data-cat="' + esc(c) + '"><span class="g" style="--h:' + h[0] + ';--s:' + h[1] + '%">' + M.icon(c, 1.75) + '</span><span><b>' + esc(T('c.' + c)) + '</b><small>' + M.num(counts[c]) + '</small></span></button>';
-    }).join('');
 
     /* ---------- favorites ---------- */
     function renderFavs() {
@@ -306,11 +302,6 @@
       var b = e.target.closest('[data-f]'); if (!b) return;
       active = b.dataset.f; renderChips(); render();
       var on = $('chips').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
-    $('cats').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-cat]'); if (!b) return;
-      active = b.dataset.cat; renderChips(); render();
-      $('secAll').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     });
 
     renderChips(); renderFavs(); render();
