@@ -5,7 +5,7 @@
    - Web Push: shows update alerts for favorites; a tap opens the app.
    - other /api/*, other cross-origin requests, non-GET: never touched.
    Bump VERSION to drop every old cache on the next visit. */
-const VERSION = 'madar-v2-2026-12-05e';
+const VERSION = 'madar-v2-2026-12-05f';
 const DATA = 'madar-data-v1', IMG = 'madar-img-v1', IMG_MAX = 400;
 const SHELL = ['/', '/index.html', '/signing.html', '/sources.html', '/settings.html', '/css/app.css', '/fonts/fonts.css', '/js/boot.js', '/js/shell.js', '/js/catalog-load.js', '/js/library.js', '/js/appsheet.js', '/js/sources-core.js', '/js/certstore.js', '/js/sky.js'];
 const STATIC = /^\/(fonts|icons|img)\//;

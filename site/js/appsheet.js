@@ -232,7 +232,6 @@
     body.querySelector('#asLater').onclick = function () {
       var on = M.later.toggle({ k: a.k, id: a.id, name: a.name, icon: a.icon, lib: !!a.lib, url: a.url, src: a.src || '', srcName: a.srcName || '', version: a.version || '', size: a.size || 0 });
       this.classList.toggle('on', on); this.setAttribute('aria-pressed', on); this.setAttribute('aria-label', T(on ? 'a.unlater' : 'a.later'));
-      M.toast(T(on ? 'later.added' : 'later.removed'));
       document.dispatchEvent(new CustomEvent('madar:later'));
     };
   }
