@@ -763,3 +763,11 @@ details.older .t b[dir=ltr]{text-align:start}
 .swdel{position:absolute;top:0;bottom:0;inset-inline-start:0;width:100%;display:flex;align-items:center;justify-content:flex-end;padding-inline-end:22px;border:0;background:#ff3b30;color:#fff;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}
 .cert-save{display:flex;width:100%;justify-content:center;margin-top:10px}
 .cert-save:disabled{opacity:.45}
+
+/* sign button: always golden, faded until ready */
+#signBtn{gap:8px}
+#signBtn svg{width:18px;height:18px;flex:0 0 auto}
+#signBtn.wait{opacity:.5;filter:saturate(.7)}
+#signBtn.wait:after{display:none}
+.nudge{animation:nudge .5s var(--ease)}
+@keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}

@@ -203,9 +203,9 @@
   function refresh() {
     $('certSaveBtn').disabled = !(state.p12 && state.prov);
     var b = $('signBtn');
-    if (!state.ipa && !state.app) { b.disabled = true; b.textContent = T('sg.needIpa'); }
-    else if (!hasCert()) { b.disabled = true; b.textContent = T('sg.needCert'); }
-    else { b.disabled = false; b.textContent = T('sg.go'); }
+    var ready = (state.ipa || state.app) && hasCert();
+    b.disabled = false; b.classList.toggle('wait', !ready);
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.3 2.3 4.3-4.6"/></svg><span>' + T('sg.go') + '</span>';
   }
   function showErr(t) { $('formErr').hidden = !t; $('formErr').textContent = t || ''; }
   function view(name) {
@@ -253,7 +253,18 @@
   }
 
   /* ---------- sign ---------- */
-  $('signBtn').addEventListener('click', start);
+  $('signBtn').addEventListener('click', function () {
+    var b = $('signBtn');
+    if (!state.ipa && !state.app) { nudge('ipaDrop', 'sg.needIpa'); return; }
+    if (!hasCert()) { nudge('p12Drop', 'sg.needCert'); return; }
+    start();
+  });
+  function nudge(id, key) {
+    var el = $(id); if (!el || !el.offsetParent) el = $('card');
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge');
+    if (M.toast) M.toast(T(key));
+  }
   $('cancelBtn').addEventListener('click', function () { stopWorker(); view('form'); });
   $('againBtn').addEventListener('click', function () {
     if (state.url) { URL.revokeObjectURL(state.url); state.url = null; }
