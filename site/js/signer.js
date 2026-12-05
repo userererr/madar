@@ -119,12 +119,16 @@
     }
     refresh();
   }
+  $('certSaveBtn').addEventListener('click', async function () {
+    if (!(state.p12 && state.prov)) return; var b = this; b.disabled = true; showErr('');
+    try { showSaved(await MadarCerts.save({ p12: await readBuf(state.p12), prov: await readBuf(state.prov), password: $('pw').value })); M.toast && M.toast(T('sg.savedOk')); }
+    catch (e) { showErr(msg('cert')); b.disabled = false; }
+  });
   $('certRemove').addEventListener('click', async function () { await MadarCerts.clear(); showSaved(null); });
 
   /* ---------- defaults from settings ---------- */
   $('tClone').checked = M.get('madar.defClone', '0') === '1';
   $('tRand').checked = M.get('madar.defRand', '0') === '1';
-  $('saveCert').checked = M.get('madar.defSave', '1') === '1';
 
   /* ---------- advanced ---------- */
   $('oEnt').addEventListener('change', function () {
@@ -197,6 +201,7 @@
   /* ---------- button state ---------- */
   function hasCert() { return !!state.saved || !!(state.p12 && state.prov); }
   function refresh() {
+    $('certSaveBtn').disabled = !(state.p12 && state.prov);
     var b = $('signBtn');
     if (!state.ipa && !state.app) { b.disabled = true; b.textContent = T('sg.needIpa'); }
     else if (!hasCert()) { b.disabled = true; b.textContent = T('sg.needCert'); }
@@ -288,7 +293,7 @@
 
     var w = new Worker('js/signer-worker.js');
     state.worker = w;
-    var firstSave = !state.saved && $('saveCert').checked;
+    var firstSave = false;
     w.onmessage = async function (ev) {
       var m = ev.data;
       if (m.type === 'cors') { corsSet(m.host, m.ok); return; }

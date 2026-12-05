@@ -37,8 +37,8 @@
     $('mineH').hidden = !srcs.length; box.hidden = !srcs.length;
     box.innerHTML = srcs.map(function (s, i) {
       var st = data[s.url];
-      return '<div class="cell srow" role="link" tabindex="0" data-open="' + i + '">' + M.ico(s.icon, s.name || S.hostOf(s.url), 'tile') + '<span class="t"><b>' + esc(s.name || S.hostOf(s.url)) + '</b>' + (st && st.err ? '<small>' + esc(T('src.fail')) + '</small>' : '') + '</span>' +
-        '<button class="icon-btn" type="button" data-rm="' + i + '" aria-label="' + esc(T('src.remove')) + '">' + M.icon('trash', 1.9) + '</button><span class="go" aria-hidden="true">' + M.icon('chev', 2.2) + '</span></div>';
+      return '<div class="swr"><button class="swdel" type="button" data-rm="' + i + '" tabindex="-1">' + esc(T('src.remove')) + '</button><div class="cell srow" role="link" tabindex="0" data-open="' + i + '">' + M.ico(s.icon, s.name || S.hostOf(s.url), 'tile') + '<span class="t"><b>' + esc(s.name || S.hostOf(s.url)) + '</b>' + (st && st.err ? '<small>' + esc(T('src.fail')) + '</small>' : '') + '</span>' +
+        '<span class="go" aria-hidden="true">' + M.icon('chev', 2.2) + '</span></div></div>';
     }).join('');
     var sug = SUGGEST.filter(function (x) { return !srcs.some(function (s) { return s.url === x.url; }); });
     $('sugH').hidden = !sug.length; $('sug').hidden = !sug.length;
@@ -115,6 +115,30 @@
   function showErr(t) { $('err').hidden = !t; $('err').textContent = t || ''; }
 
   $('addForm').addEventListener('submit', function (e) { e.preventDefault(); add($('url').value); });
+  // swipe a source row (like iOS Mail) to reveal Delete; a long swipe deletes it
+  (function () {
+    var box = $('mine'), W = 84, cur = null, x0 = 0, y0 = 0, dx = 0, base = 0, mode = 0, moved = false;
+    var dir = document.documentElement.dir === 'rtl' ? 1 : -1; // RTL: swipe right; LTR: swipe left
+    function rowOf(el) { return el && el.closest && el.closest('.swr'); }
+    function set(r, v, anim) { var c = r.querySelector('.srow'); c.style.transition = anim ? 'transform .28s cubic-bezier(.2,.8,.2,1)' : 'none'; c.style.transform = v ? 'translateX(' + (v * dir) + 'px)' : ''; r.classList.toggle('open', v >= W); }
+    function closeAll(except) { box.querySelectorAll('.swr.open').forEach(function (r) { if (r !== except) set(r, 0, true); }); }
+    box.addEventListener('pointerdown', function (e) { var r = rowOf(e.target); if (!r || e.target.closest('.swdel')) return; cur = r; x0 = e.clientX; y0 = e.clientY; dx = 0; mode = 0; moved = false; base = r.classList.contains('open') ? W : 0; });
+    box.addEventListener('pointermove', function (e) {
+      if (!cur) return; var mx = (e.clientX - x0) * dir, my = e.clientY - y0;
+      if (!mode) { if (Math.abs(mx) < 8 && Math.abs(my) < 8) return; mode = Math.abs(mx) > Math.abs(my) ? 1 : 2; if (mode === 1) { closeAll(cur); try { cur.setPointerCapture(e.pointerId); } catch (_) {} } }
+      if (mode !== 1) return; moved = true; e.preventDefault();
+      dx = Math.max(0, base + mx); var full = cur.offsetWidth; if (dx > W) dx = W + (dx - W) * (dx > full * .55 ? 1 : .6);
+      set(cur, dx, false); cur.classList.toggle('far', dx > full * .55);
+    });
+    function end() {
+      if (!cur) return; var r = cur; cur = null; if (mode !== 1) return;
+      if (r.classList.contains('far')) { r.classList.remove('far'); r.querySelector('.swdel').click(); return; }
+      set(r, dx > W * .5 ? W : 0, true);
+    }
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+    box.addEventListener('click', function (e) { if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; return; } var r = rowOf(e.target); if (r && r.classList.contains('open') && !e.target.closest('.swdel')) { e.stopImmediatePropagation(); set(r, 0, true); } }, true);
+    document.addEventListener('pointerdown', function (e) { if (!box.contains(e.target)) closeAll(); });
+  })();
   $('mine').addEventListener('click', function (e) {
     var b = e.target.closest('[data-rm]');
     if (!b) { var o = e.target.closest('[data-open]'); if (o && srcs[o.dataset.open]) openSrc(srcs[o.dataset.open].url); return; }

@@ -61,7 +61,7 @@
     /* sign */
     'sg.title': ['التوقيع', 'Sign'], 'sg.ipa': ['ملف IPA', 'IPA file'], 'sg.pick': ['اضغط للاختيار', 'Tap to choose'],
     'sg.recent': ['آخر تطبيقاتك', 'Recent'], 'sg.cert': ['الشهادة', 'Certificate'], 'sg.pw': ['كلمة مرور الشهادة', 'Certificate password'],
-    'sg.save': ['احفظ الشهادة على هذا الجهاز فقط', 'Save on this device only'], 'sg.saved': ['شهادة محفوظة', 'Saved certificate'],
+    'sg.save': ['احفظ الشهادة على هذا الجهاز فقط', 'Save on this device only'], 'sg.saved': ['شهادة محفوظة', 'Saved certificate'], 'sg.saveBtn': ['حفظ', 'Save'], 'sg.savedOk': ['انحفظت', 'Saved'],
     'sg.onDevice': ['محفوظة على جهازك', 'Stored on this device'],
     'sg.clone': ['نسخة ثانية', 'Second copy'], 'sg.clone.sub': ['ثبّته بجنب الأصلي', 'Install beside the original'],
     'sg.adv': ['خيارات متقدمة', 'Advanced options'], 'sg.name': ['اسم التطبيق', 'App name'], 'sg.opt': ['اختياري', 'Optional'],
