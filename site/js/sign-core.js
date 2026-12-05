@@ -13,17 +13,41 @@
   };
   function fail(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
 
+  var logTail = [];
   async function init(wasmUrl) {
     if (mod) return;
-    var opts = { print: function () {}, printErr: function () {} };
-    if (wasmUrl) opts.locateFile = function (p) { return p.endsWith('.wasm') ? wasmUrl : p; };
+    var keep = function (t) { logTail.push(String(t)); if (logTail.length > 40) logTail.shift(); };
+    var opts = { print: keep, printErr: keep, noInitialRun: true };
+    if (wasmUrl && typeof wasmUrl !== 'string') opts.wasmBinary = wasmUrl;   // bytes (tests)
+    else if (wasmUrl) opts.locateFile = function (p) { return p.endsWith('.wasm') ? wasmUrl : p; };
     mod = await root.createZsignModule(opts);
-    api = {
-      version: mod.cwrap('zsign_version', 'string', []),
-      setLog: mod.cwrap('zsign_set_log_level', 'number', ['number']),
-      signBundle: mod.cwrap('zsign_sign_bundle', 'number', ['string', 'string', 'string', 'string', 'string', 'string', 'string', 'string', 'string', 'number', 'number', 'number', 'number', 'number'])
-    };
-    try { api.setLog(0); } catch (e) {}
+    if (typeof mod.cwrap === 'function' && mod._zsign_sign_bundle) {
+      api = {
+        version: mod.cwrap('zsign_version', 'string', []),
+        setLog: mod.cwrap('zsign_set_log_level', 'number', ['number']),
+        signBundle: mod.cwrap('zsign_sign_bundle', 'number', ['string', 'string', 'string', 'string', 'string', 'string', 'string', 'string', 'string', 'number', 'number', 'number', 'number', 'number'])
+      };
+      try { api.setLog(0); } catch (e) {}
+    } else if (typeof mod.callMain === 'function') {
+      // zsign's command line entry (Sylva Signer build): can inject / remove dylibs
+      api = { cli: true, version: function () { return 'zsign-inject'; } };
+    } else throw fail('sign', 'zsign runtime');
+  }
+
+  /* run zsign's command line on the unpacked app; returns its exit code */
+  function runCli(args) {
+    logTail = [];
+    var code;
+    try { code = mod.callMain(args); }
+    catch (e) { if (e && typeof e.status === 'number') code = e.status; else throw e; }
+    return typeof code === 'number' ? code : 0;
+  }
+  function cliError(code) {
+    var t = logTail.join('\n');
+    if (/Dylib file not found|Invalid dylib|Can't find free space|inject/i.test(t)) return fail('tweakfail', t.slice(-300));
+    if (/password|p12|private key|certificate|PKCS|provision|Can't load|not match/i.test(t)) return fail('cert', t.slice(-300));
+    if (/Can't find app folder|Info\.plist|BundleExecute/i.test(t)) return fail('bundle', t.slice(-300));
+    return fail('sign', 'zsign ' + code + ' ' + t.slice(-300));
   }
 
   function FS() { return mod.FS; }
@@ -486,18 +510,64 @@
       }
       var ent = '';
       if (o.entitlements) { ent = assets + '/e.plist'; FS().writeFile(ent, new Uint8Array(o.entitlements)); }
-      var ret;
-      try {
-        ret = api.signBundle(app, '', assets + '/k.p12', assets + '/p.mobileprovision', job.password || '', ent,
-          o.bundleId || '', o.version || '', o.name || '', 0, o.sha256Only ? 1 : 0, 1, 0, 0);
-      } finally { rmrf(assets); }
-      if (ret !== 0) throw fail(ERR[String(ret)] || 'sign', 'zsign ' + ret);
+      var ret, tw = job.tweaks || [], rmOld = !!o.removeTweaks;
+      if ((tw.length || rmOld) && !api.cli) throw fail('engine');
+      if (api.cli) {
+        var args = ['-f', '-k', assets + '/k.p12', '-m', assets + '/p.mobileprovision', '-p', job.password || ''];
+        if (ent) args.push('-e', ent);
+        if (o.bundleId) args.push('-b', o.bundleId);
+        if (o.name) args.push('-n', o.name);
+        if (o.version) args.push('-r', o.version);
+        if (o.sha256Only) args.push('-2');
+        var addNames = {};
+        if (tw.length) {
+          var T = root.MadarTweaks, rel = function (r) { return exists(app + '/' + r); };
+          var ready = T.prepare(tw, rel), tdir = assets + '/t';
+          mkdirp(tdir);
+          ready.forEach(function (t) {
+            FS().writeFile(tdir + '/' + t.name, t.data);
+            args.push('-l', tdir + '/' + t.name); addNames[t.name] = 1;
+          });
+          if (o.weakTweaks) args.push('-w');
+        }
+        if (rmOld) {
+          var exeName = String(readInfo(app).CFBundleExecutable || ''), exePath = app + '/' + exeName;
+          if (exeName && exists(exePath)) {
+            root.MadarTweaks.injected(FS().readFile(exePath)).forEach(function (x) {
+              if (x.file === String(x.file).split('/').pop() && addNames[x.file]) return;   // being replaced by a new pick
+              args.push('-D', x.path);
+              try { rmrf(app + '/' + x.file); } catch (e) {}
+            });
+          }
+        }
+        args.push(app);
+        mkdirp(ws + '/.zsign_cache'); mkdirp('/tmp');
+        var cwd = FS().cwd();
+        try { FS().chdir(ws); ret = runCli(args); }
+        finally { try { FS().chdir(cwd); } catch (e) {} rmrf(assets); rmrf(ws + '/.zsign_cache'); }
+        if (ret !== 0) throw cliError(ret);
+      } else {
+        try {
+          ret = api.signBundle(app, '', assets + '/k.p12', assets + '/p.mobileprovision', job.password || '', ent,
+            o.bundleId || '', o.version || '', o.name || '', 0, o.sha256Only ? 1 : 0, 1, 0, 0);
+        } finally { rmrf(assets); }
+        if (ret !== 0) throw fail(ERR[String(ret)] || 'sign', 'zsign ' + ret);
+      }
 
       var info = readInfo(app);
       var exe = app + '/' + (info.CFBundleExecutable || '');
       if (!info.CFBundleExecutable || !exists(exe)) throw fail('bundle');
       if (!hasCMS(FS().readFile(exe))) throw fail('issuer');
       if (!exists(app + '/embedded.mobileprovision') || !exists(app + '/_CodeSignature/CodeResources')) throw fail('sign');
+      var injectedNow = [];
+      if (tw.length) {   // every picked tweak must be in the app and loaded by the main binary
+        var loadsNow = root.MadarTweaks.injected(FS().readFile(exe)).map(function (x) { return x.path; });
+        tw.forEach(function (t) {
+          if (!exists(app + '/' + t.name) || loadsNow.indexOf('@executable_path/' + t.name) < 0) throw fail('tweakfail', t.name);
+          if (!hasCMS(FS().readFile(app + '/' + t.name))) throw fail('tweakfail', 'unsigned ' + t.name);
+          injectedNow.push(t.name);
+        });
+      }
       progress('sign', 1);
 
       progress('pack', 0);
@@ -510,7 +580,8 @@
           version: String(info.CFBundleShortVersionString || info.CFBundleVersion || ''),
           build: String(info.CFBundleVersion || ''),
           name: String(info.CFBundleDisplayName || info.CFBundleName || before.CFBundleName || 'App'),
-          executable: String(info.CFBundleExecutable)
+          executable: String(info.CFBundleExecutable),
+          tweaks: injectedNow
         }
       };
     } finally { try { rmrf(ws); } catch (e) {} src = null; blobSync = null; parked = []; parkedBytes = 0; cached = []; cachedBytes = 0; }
@@ -523,5 +594,5 @@
     return function (a, b) { return new Uint8Array(fr.readAsArrayBuffer(blob.slice(a, b))); };
   }
 
-  root.MadarSignCore = { init: init, signIpa: signIpa, hasCMS: hasCMS, version: function () { return api && api.version(); } };
+  root.MadarSignCore = { init: init, signIpa: signIpa, hasCMS: hasCMS, canInject: function () { return !!(api && api.cli); }, version: function () { return api && api.version(); } };
 })(typeof self !== 'undefined' ? self : globalThis);

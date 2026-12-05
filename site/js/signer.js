@@ -167,6 +167,81 @@
   });
   $('oIconClr').addEventListener('click', function () { state.iconFiles = null; iconPreview(''); });
 
+  /* ---------- tweaks: .dylib / .deb picked on the device, injected by the signer worker before signing ---------- */
+  state.tweaks = [];
+  var TW_MAX = 12, TW_TOTAL = 160 * 1048576;
+  function loadScript(src, get) {
+    return new Promise(function (res, rej) {
+      var have = get(); if (have) return res(have);
+      var sc = document.createElement('script'); sc.src = src;
+      sc.onload = function () { var v = get(); v ? res(v) : rej(code('debfmt')); };
+      sc.onerror = function () { rej(code('debfmt')); };
+      document.head.appendChild(sc);
+    });
+  }
+  var twLoaders = {
+    xz: function () { return loadScript('vendor/xz/xz-decompress.js', function () { var x = window['xz-decompress']; return x && x.XzReadableStream; }); },
+    zstd: function () { return loadScript('vendor/fzstd/fzstd.js', function () { return window.fzstd; }); }
+  };
+  var TW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.5a2 2 0 1 1 4 0V6h3a1 1 0 0 1 1 1v3h-1.5a2 2 0 1 0 0 4H18v3a1 1 0 0 1-1 1h-3v-1.5a2 2 0 1 0-4 0V18H7a1 1 0 0 1-1-1v-3h1.5a2 2 0 1 0 0-4H6V7a1 1 0 0 1 1-1h3z"/></svg>';
+  var LIB_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>';
+  function renderTweaks() {
+    var g = $('twGroup'), drop = $('twDrop');
+    Array.prototype.slice.call(g.querySelectorAll('.tw-item')).forEach(function (n) { n.remove(); });
+    var html = state.tweaks.map(function (t, i) {
+      var sub = [M.size(t.size)];
+      if (t.from) sub.push(t.from);
+      if (MadarTweaks.isProvider(t.name)) sub.push(T('sg.tw.sub'));
+      else if (!t.tweak) sub.push(T('sg.tw.lib'));
+      return '<div class="cell tw-item"><span class="tile' + (t.tweak && !MadarTweaks.isProvider(t.name) ? ' gold' : '') + '">' + (t.tweak ? TW_ICON : LIB_ICON) + '</span>' +
+        '<span class="t"><b dir="ltr">' + esc(t.name) + '</b><small>' + sub.map(function (x) { return '<bdi>' + esc(x) + '</bdi>'; }).join(' · ') + '</small></span>' +
+        '<button class="icon-btn icn-x" type="button" data-tw="' + i + '" aria-label="' + esc(T('sg.remove')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>';
+    }).join('');
+    drop.insertAdjacentHTML('beforebegin', html);
+    $('twDrop').querySelector('b').textContent = T(state.tweaks.length ? 'sg.tw.more' : 'sg.tw.add');
+    var w = state.tweaks.length ? MadarTweaks.needs(state.tweaks) : { substrate: false, missing: [] }, lines = [];
+    if (w.substrate) lines.push(T('tw.substrate'));
+    if (w.missing.length) lines.push(T('tw.missing') + ' ' + w.missing.slice(0, 4).join('، '));
+    $('twWarn').hidden = !lines.length; $('twWarn').textContent = lines.join(' ');
+  }
+  $('twGroup').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tw]'); if (!b) return;
+    e.preventDefault();
+    state.tweaks.splice(Number(b.dataset.tw), 1); renderTweaks();
+  });
+  $('twInput').addEventListener('change', async function () {
+    var files = Array.prototype.slice.call(this.files || []); this.value = '';
+    if (!files.length) return;
+    showErr('');
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      try {
+        if (!/\.(dylib|deb)$/i.test(f.name)) throw code('tweaktype');
+        if (f.size > 128 * 1048576) throw code('tweakbig');
+        var list = await MadarTweaks.read({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }, twLoaders);
+        list.forEach(function (t) {
+          if (!t.info || !t.info.arm64) throw code('tweakarch');
+          var x = { name: t.name, data: t.data, size: t.data.length, tweak: t.tweak, info: t.info, from: /\.deb$/i.test(f.name) ? f.name : '' };
+          var at = -1; state.tweaks.forEach(function (y, k) { if (y.name === x.name) at = k; });
+          if (at >= 0) state.tweaks[at] = x; else state.tweaks.push(x);
+        });
+        var tot = state.tweaks.reduce(function (n, t) { return n + t.size; }, 0);
+        if (state.tweaks.length > TW_MAX || tot > TW_TOTAL) { state.tweaks.length = Math.min(state.tweaks.length, TW_MAX); throw code('tweakmany'); }
+      } catch (e) { showErr(f.name + ' — ' + msg(e && e.code || 'tweakbad')); }
+    }
+    renderTweaks();
+  });
+  (function () {   // drag & drop several files onto the tweak row
+    var d = $('twDrop');
+    ['dragenter', 'dragover'].forEach(function (t) { d.addEventListener(t, function (e) { e.preventDefault(); d.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { d.addEventListener(t, function () { d.classList.remove('over'); }); });
+    d.addEventListener('drop', function (e) {
+      e.preventDefault(); var fl = e.dataTransfer.files; if (!fl || !fl.length) return;
+      var inp = $('twInput'), dt = new DataTransfer(); Array.prototype.forEach.call(fl, function (x) { dt.items.add(x); }); inp.files = dt.files;
+      inp.dispatchEvent(new Event('change'));
+    });
+  })();
+
   /* ---------- quick file check card (from the signer worker, before signing) ---------- */
   function checkHtml(r) {
     var items = [];
@@ -194,6 +269,7 @@
     o.removeSupportedDevices = $('tDevices').checked; o.fileSharing = $('tFiles').checked; o.sha256Only = $('tSha').checked;
     o.clone = $('tClone').checked; o.randomBundle = $('tRand').checked;
     if (state.iconFiles) o.icon = { files: state.iconFiles };
+    if ($('tRmTw').checked) o.removeTweaks = true;
     return o;
   }
   function code(c) { var e = new Error(c); e.code = c; return e; }
@@ -322,6 +398,7 @@
     try { state.certInfo = state.saved || MadarCerts.describe(cert.prov); } catch (e) { state.certInfo = null; }
     showCheck(null);
     var job = { type: 'sign', p12: cert.p12, prov: cert.prov, password: cert.password, options: opts, proxy: FILES + '/proxy', expect: a && a.id ? { id: a.id, name: M.clean(a.name) } : null };
+    if (state.tweaks.length) job.tweaks = state.tweaks.map(function (t) { return { name: t.name, data: t.data.slice() }; });
     if (state.ipa) job.file = state.ipa;
     else { job.url = a.url; job.size = a.size || 0; job.direct = corsGet(a.url); if (!a.lib && a.src) job.src = a.src; }
     w.postMessage(job);
@@ -381,10 +458,10 @@
     $('dApp').innerHTML = a ? M.ico(a.icon, meta.name) : (state.icon ? M.ico(state.icon, meta.name) : '<span class="ico fb">' + esc(String(meta.name).slice(0, 1)) + '</span>');
     $('dName').textContent = meta.name;
     var sub = $('dSub'); sub.textContent = '';
-    [['bid', meta.bundleId], ['', meta.version], ['', M.size(blob.size)]].forEach(function (p, i) {
+    [['bid', meta.bundleId], ['', meta.version], ['', M.size(blob.size)], ['tw', meta.tweaks && meta.tweaks.length ? T('sg.tw.done', { n: meta.tweaks.length }) : '']].forEach(function (p, i) {
       if (!p[1]) return;
       if (sub.childNodes.length) { var dd = document.createElement('span'); dd.className = 'sep'; dd.textContent = '·'; sub.appendChild(dd); }
-      var e = document.createElement('bdi'); e.dir = 'ltr'; if (p[0]) e.className = p[0]; e.textContent = p[1]; sub.appendChild(e);
+      var e = document.createElement('bdi'); e.dir = p[0] === 'tw' ? 'auto' : 'ltr'; if (p[0]) e.className = p[0]; e.textContent = p[1]; sub.appendChild(e);
     });
     var install = $('installBtn'); install.hidden = true; $('qrBtn').hidden = true; state.install = '';
 
@@ -427,6 +504,7 @@
     state.ipa = null; state.app = a; showSource();
     $('oBundle').value = it.bundle || '';            // same bundle id, so the app's data stays
     $('tClone').checked = false; $('tRand').checked = false;
+    state.tweaks = []; $('tRmTw').checked = false; renderTweaks();   // renewing re-signs as is, no tweaks
     if (!state.saved) { view('form'); showErr(T('my.need')); return true; }
     start(); return true;
   }

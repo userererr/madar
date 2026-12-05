@@ -32,3 +32,29 @@ Signing runs entirely in the browser (zsign → WebAssembly); certificates never
 - `/api/news` builds headlines from public RSS feeds (9to5Mac, MacRumors, AppleInsider, iDownloadBlog), CDN-cached 1 h.
 
 Local: `npm i && node scripts/dev-server.mjs`
+
+## Tweaks (dylib injection)
+
+The signing page has an optional **Tweaks** step: pick one or more `.dylib` or `.deb` files
+(every `.dylib` inside a `.deb` is taken; `data.tar.gz`, `.xz`, `.zst` and plain `.tar` are
+supported) and, optionally, **remove tweaks already in the app**. Everything happens on the
+device (`site/js/tweaks.js`, `site/js/sign-core.js`); no tweak or IPA bytes go to Vercel.
+
+- Injected files go to the app root and are loaded from `@executable_path/<name>`.
+- Dependencies between the picked files, and on a substrate (ElleKit / CydiaSubstrate /
+  libsubstrate), are re-pointed to `@loader_path/<name>` so they resolve inside the app. Add
+  ElleKit (its `.deb` or `libellekit.dylib`) when a tweak needs it; the page warns.
+- Signing without tweaks still uses `site/vendor/zsign/`. Only tweak jobs load
+  `site/vendor/zsign-inject/`.
+- Tests: `node scripts/tweak-test.cjs in.ipa out.ipa cert.p12 profile.mobileprovision pass a.dylib b.deb`,
+  then `python3 scripts/verify-tweaks.py out.ipa a.dylib ...` (needs `pip install macholib`) and
+  `python3 scripts/verify-ipa.py out.ipa`.
+
+## Third-party code
+
+- **Sylva Signer** by AntonP29 (MIT) — https://github.com/AntonP29/SylvaSigner — the WebAssembly
+  build of zsign with dylib injection in `site/vendor/zsign-inject/` (see its `NOTICE.md` and
+  license files: Sylva Signer MIT, zsign MIT, OpenSSL Apache-2.0).
+- **zsign** by zhlynn (MIT) — https://github.com/zhlynn/zsign.
+- **xz-decompress** (MIT; xz-embedded public domain) in `site/vendor/xz/` and **fzstd** (MIT) in
+  `site/vendor/fzstd/`, loaded only to unpack `.deb` files.

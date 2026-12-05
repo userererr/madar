@@ -771,3 +771,16 @@ details.older .t b[dir=ltr]{text-align:start}
 #signBtn.wait:after{display:none}
 .nudge{animation:nudge .5s var(--ease)}
 @keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+/* tweaks (signing): optional .dylib / .deb injection */
+.tw-h{display:flex;align-items:center;gap:6px}
+.tw-h em{font-style:normal;text-transform:none;letter-spacing:0;font-size:10.5px;font-weight:600;color:var(--dim);padding:1px 7px;border-radius:999px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}
+.tw-group .drop.cell .t small{direction:rtl}
+.tw-group .tw-pick{min-width:0;height:26px;padding:0 11px;font-size:12px;gap:3px;cursor:pointer}
+.tw-group .tw-pick svg{width:11px;height:11px}
+.tw-group .drop.cell.over{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.tw-item{animation:fadeUp .35s var(--ease)}
+.tw-item .tile{width:28px;height:28px;border-radius:8px}
+.tw-item .t b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;font-weight:600}
+.tw-item .icn-x{flex:0 0 auto}
+.tw-warn{margin:8px 4px 0;padding:8px 11px;border-radius:12px;background:color-mix(in srgb,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 30%,transparent);color:var(--warn);font-size:12.5px;font-weight:600;line-height:1.6}
+#dSub .tw{color:var(--accent);font-weight:700}

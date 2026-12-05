@@ -2,9 +2,19 @@
    zsign (WebAssembly) using the user's certificate, return the signed IPA as a Blob.
    The certificate only exists in this worker's memory and is dropped with it. */
 'use strict';
-importScripts('../vendor/fflate/fflate.min.js', '../vendor/zsign/zsign-wasm.js', 'plist.js', 'ipa-check.js', 'sign-core.js');
+importScripts('../vendor/fflate/fflate.min.js', 'plist.js', 'ipa-check.js', 'tweaks.js', 'sign-core.js');
 
-var WASM_URL = new URL('../vendor/zsign/zsign-wasm.wasm', self.location.href).href;
+/* Two zsign builds: the usual one, and (only when tweaks are added or removed) Sylva Signer's
+   build of zsign's command line, which can inject dylibs. Loaded on demand; one per worker. */
+var ENGINES = {
+  std: { js: '../vendor/zsign/zsign-wasm.js', wasm: '../vendor/zsign/zsign-wasm.wasm' },
+  inject: { js: '../vendor/zsign-inject/zsign-inject.js', wasm: '../vendor/zsign-inject/zsign-inject.wasm' }
+};
+function loadEngine(name) {
+  var e = ENGINES[name];
+  importScripts(e.js);
+  return MadarSignCore.init(new URL(e.wasm, self.location.href).href);
+}
 var MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
 function post(type, data) { self.postMessage(Object.assign({ type: type }, data || {})); }
@@ -210,13 +220,15 @@ self.onmessage = async function (ev) {
   if (m.type !== 'sign') return;
   try {
     var t0 = Date.now();
-    var initP = MadarSignCore.init(WASM_URL);
+    var opt = m.options || {}, tweaks = Array.isArray(m.tweaks) ? m.tweaks : [];
+    var initP = loadEngine(tweaks.length || opt.removeTweaks ? 'inject' : 'std');
+    initP.catch(function () {});
     var blob = m.file || (m.url ? await download(m.url, m.proxy, m.size, m.direct, m.src) : null);
     if (!blob) throw err('noipa');
     if (blob.size > MAX_BYTES) throw err('toobig');
     await initP;
-    var job = { blob: blob, p12: m.p12, prov: m.prov, password: m.password || '', options: m.options || {}, expect: m.expect || null, onCheck: function (r) { post('check', { r: r }); } };
-    m.p12 = m.prov = m.password = m.file = null; blob = null;
+    var job = { blob: blob, p12: m.p12, prov: m.prov, password: m.password || '', options: opt, tweaks: tweaks, expect: m.expect || null, onCheck: function (r) { post('check', { r: r }); } };
+    m.p12 = m.prov = m.password = m.file = m.tweaks = null; blob = null; tweaks = null;
     var res = await MadarSignCore.signIpa(job, function (phase, frac) { post('progress', { phase: phase, frac: frac }); });
     job = null;
     // parts are mostly slices of the downloaded IPA (untouched files) plus the re-signed files

@@ -67,6 +67,13 @@
           <button class="btn primary cert-save" type="button" id="certSaveBtn" disabled data-i18n="sg.saveBtn">حفظ</button>
         </div>
 
+        <div class="g-h tw-h"><span data-i18n="sg.tw">التويكات</span><em data-i18n="sg.opt">اختياري</em></div>
+        <div class="group tw-group" id="twGroup">
+          <label class="drop cell" id="twDrop"><input type="file" id="twInput" accept=".dylib,.deb,application/vnd.debian.binary-package,application/x-mach-binary,application/octet-stream" multiple hidden><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.5a2 2 0 1 1 4 0V6h3a1 1 0 0 1 1 1v3h-1.5a2 2 0 1 0 0 4H18v3a1 1 0 0 1-1 1h-3v-1.5a2 2 0 1 0-4 0V18H7a1 1 0 0 1-1-1v-3h1.5a2 2 0 1 0 0-4H6V7a1 1 0 0 1 1-1h3z"/></svg></span><span class="t"><b data-i18n="sg.tw.add">إضافة تويك</b><small data-i18n="sg.tw.add.sub">dylib أو deb · يُحقن قبل التوقيع</small></span><span class="pill tw-pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="sg.icon.pick">اختيار</span></span></label>
+          <label class="cell tg"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3a1.5 1.5 0 0 1 0-2.1L13.6 3.7a1.5 1.5 0 0 1 2.1 0l4.6 4.6a1.5 1.5 0 0 1 0 2.1L10 21z"/><path d="M22 21H7M5 11l9 9"/></svg></span><span class="t"><b data-i18n="sg.tw.rm">إزالة التويكات الموجودة</b><small data-i18n="sg.tw.rm.sub">يشيل أي تويك مضاف للتطبيق من قبل</small></span><input type="checkbox" id="tRmTw"><i class="sw"></i></label>
+        </div>
+        <p class="tw-warn" id="twWarn" hidden></p>
+
         <details class="adv group" id="adv">
           <summary class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="t"><b data-i18n="sg.adv">خيارات متقدمة</b></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
           <div class="adv-body">
@@ -152,6 +159,7 @@
   <script src="js/catalog-load.js"></script>
   <script src="vendor/fflate/fflate.min.js"></script>
   <script src="js/ipa-icon.js"></script>
+  <script src="js/tweaks.js"></script>
   <script src="js/signer.js"></script>
 </body>
 </html>
